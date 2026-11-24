@@ -11,6 +11,11 @@ import { formatCurrency, getApiErrorMessage, readJsonSafely } from '@/lib/utils'
 import { useCurrentUser } from '@/lib/userContext';
 import { REQUEST_CATEGORIES } from '@/lib/categories';
 import { parseReceiptList } from '@/lib/receipts';
+import {
+  readReceiptFiles,
+  RECEIPT_UPLOAD_TOO_LARGE_MESSAGE,
+  serializeReceiptRequestBody,
+} from '@/lib/receiptUploads';
 
 type RequestStatus = 'pending' | 'approved' | 'rejected' | 'queried';
 
@@ -119,10 +124,14 @@ export default function RequestsPage() {
       const res = await fetch(`/api/requests/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receipts: editReceiptDataUrls }),
+        body: serializeReceiptRequestBody({ receipts: editReceiptDataUrls }),
       });
       const payload = await readJsonSafely(res);
-      if (!res.ok) throw new Error(getApiErrorMessage(res, payload, 'Failed to update receipt'));
+      if (!res.ok) {
+        throw new Error(res.status === 413
+          ? RECEIPT_UPLOAD_TOO_LARGE_MESSAGE
+          : getApiErrorMessage(res, payload, 'Failed to update receipt'));
+      }
       const updated = (payload as any)?.request;
       if (updated) {
         setSelectedRequest((prev) => prev ? { ...prev, receipt: updated.receipt ?? null } : prev);
@@ -138,22 +147,18 @@ export default function RequestsPage() {
     }
   }
 
-  function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) { setReceiptDataUrls([]); return; }
-    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
-      setError('Each receipt file must be under 5 MB.');
+    setError('');
+    try {
+      const receipts = await readReceiptFiles(files);
+      serializeReceiptRequestBody({ receipts });
+      setReceiptDataUrls(receipts);
+    } catch (err) {
       e.target.value = '';
-      return;
+      setError(err instanceof Error ? err.message : 'Failed to read receipt files');
     }
-    Promise.all(files.map((file) => new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(new Error('Failed to read receipt file'));
-      reader.readAsDataURL(file);
-    })))
-      .then(setReceiptDataUrls)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to read receipt files'));
   }
 
   async function handleSaveAmount(id: number) {
@@ -337,25 +342,28 @@ export default function RequestsPage() {
 
     setSubmitting(true);
     try {
+      const requestBody = serializeReceiptRequestBody({
+        storeId: Number(form.storeId),
+        category: form.category,
+        amount: Number(form.amount),
+        description: form.description.trim(),
+        receipts: receiptDataUrls,
+        submitterName: isStoreLevelUser ? form.submitterName.trim() : undefined,
+        submitterJobRole: isStoreLevelUser ? form.submitterJobRole : undefined,
+        dateOnReceipt: form.dateOnReceipt,
+        reimbursable: form.reimbursable === 'payroll',
+      });
       const response = await fetch('/api/requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          storeId: Number(form.storeId),
-          category: form.category,
-          amount: Number(form.amount),
-          description: form.description.trim(),
-          receipts: receiptDataUrls,
-          submitterName: isStoreLevelUser ? form.submitterName.trim() : undefined,
-          submitterJobRole: isStoreLevelUser ? form.submitterJobRole : undefined,
-          dateOnReceipt: form.dateOnReceipt,
-          reimbursable: form.reimbursable === 'payroll',
-        }),
+        body: requestBody,
       });
 
       const payload = await readJsonSafely(response);
       if (!response.ok) {
-        throw new Error(getApiErrorMessage(response, payload, 'Failed to submit request'));
+        throw new Error(response.status === 413
+          ? RECEIPT_UPLOAD_TOO_LARGE_MESSAGE
+          : getApiErrorMessage(response, payload, 'Failed to submit request'));
       }
 
       const createdRequest = (payload as { request?: { status?: string } } | null)?.request;
@@ -787,7 +795,7 @@ export default function RequestsPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm font-medium text-slate-700">Upload receipts (image or PDF, max 5 MB each)</p>
+                <p className="text-sm font-medium text-slate-700">Upload receipts (images are reduced automatically; 5 MB max per file)</p>
                 <input
                   key={editReceiptKey}
                   type="file"
@@ -796,19 +804,17 @@ export default function RequestsPage() {
                   onChange={(e) => {
                     const files = Array.from(e.target.files ?? []);
                     if (files.length === 0) return;
-                    if (files.some((file) => file.size > 5 * 1024 * 1024)) {
-                      setError('Each receipt file must be under 5 MB.');
-                      e.target.value = '';
-                      return;
-                    }
-                    Promise.all(files.map((file) => new Promise<string>((resolve, reject) => {
-                      const reader = new FileReader();
-                      reader.onload = () => resolve(reader.result as string);
-                      reader.onerror = () => reject(new Error('Failed to read receipt file'));
-                      reader.readAsDataURL(file);
-                    })))
-                      .then((nextReceipts) => setEditReceiptDataUrls((current) => [...current, ...nextReceipts]))
-                      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to read receipt files'));
+                    setError('');
+                    readReceiptFiles(files)
+                      .then((nextReceipts) => {
+                        const combinedReceipts = [...editReceiptDataUrls, ...nextReceipts];
+                        serializeReceiptRequestBody({ receipts: combinedReceipts });
+                        setEditReceiptDataUrls(combinedReceipts);
+                      })
+                      .catch((err) => {
+                        e.target.value = '';
+                        setError(err instanceof Error ? err.message : 'Failed to read receipt files');
+                      });
                   }}
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-sky-700 hover:file:bg-sky-100"
                 />
