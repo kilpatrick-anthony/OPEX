@@ -648,7 +648,7 @@ export default function ApprovalPage() {
                 </div>
               </div>
             ) : null}
-            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4">
+            <div className="sticky bottom-0 grid grid-cols-3 gap-2 border-t border-slate-100 bg-white pt-3 sm:flex sm:flex-wrap sm:justify-end sm:gap-3 sm:pt-4 [&>button]:min-h-11 max-sm:[&>button]:px-1">
               {(viewRequest.status === 'pending' || viewRequest.status === 'queried') ? (
                 <>
                   <Button
@@ -674,7 +674,7 @@ export default function ApprovalPage() {
                   </Button>
                 </>
               ) : null}
-              <Button variant="secondary" type="button" onClick={() => setViewRequest(null)}>Close</Button>
+              <Button className={viewRequest.status === "pending" || viewRequest.status === "queried" ? "max-sm:hidden" : "col-span-3"} variant="secondary" type="button" onClick={() => setViewRequest(null)}>Close</Button>
             </div>
           </div>
         )}
