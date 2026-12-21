@@ -99,6 +99,7 @@ export default function OakerReportsPage() {
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [inspections, setInspections] = useState<Inspection[]>([]);
+  const [archivedOnly, setArchivedOnly] = useState(false);
   const [storeFilter, setStoreFilter] = useState('all');
   const [modeFilter, setModeFilter] = useState<'all' | OakerMode>('all');
   const [scopeFilter, setScopeFilter] = useState<'combined' | 'official' | 'local'>('combined');
@@ -124,23 +125,26 @@ export default function OakerReportsPage() {
       return;
     }
 
+    const controller = new AbortController();
     async function loadReports() {
       setLoading(true);
       setError('');
       try {
-        const response = await fetch('/api/oaker?mode=express&limit=500', { cache: 'no-store' });
+        const response = await fetch(`/api/oaker?mode=express&limit=500&stores=${archivedOnly ? 'archived' : 'active'}`, { cache: 'no-store', signal: controller.signal });
         const payload = (await readJsonSafely(response)) as OakerPayload | null;
         if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load reports'));
+        if (controller.signal.aborted) return;
         setInspections(Array.isArray(payload?.inspections) ? payload.inspections : []);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to load reports');
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load reports');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     loadReports();
-  }, [user, userLoading, router]);
+    return () => controller.abort();
+  }, [user, userLoading, router, archivedOnly]);
 
   const stores = useMemo(() => {
     return Array.from(new Set(inspections.map((inspection) => inspection.storeName))).sort((a, b) => a.localeCompare(b));
@@ -347,7 +351,22 @@ export default function OakerReportsPage() {
 
         <div className="mt-6">
           <Card title="Report Library" description="Filter, view, and download past OAKER Experience checks." className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="block text-sm font-medium text-slate-700">
+                Store status
+                <select
+                  value={archivedOnly ? 'archived' : 'active'}
+                  onChange={(event) => {
+                    setStoreFilter('all');
+                    setInspections([]);
+                    setArchivedOnly(event.target.value === 'archived');
+                  }}
+                  className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal"
+                >
+                  <option value="active">Active stores</option>
+                  <option value="archived">Archived stores</option>
+                </select>
+              </label>
               <label className="block text-sm font-medium text-slate-700">
                 Store
                 <select value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)} className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal">

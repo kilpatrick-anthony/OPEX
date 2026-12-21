@@ -1,3 +1,5 @@
+import { getOakerPhoto } from '@/lib/db';
+import { photoId, PHOTOS_PER_QUESTION } from '@/lib/oakerPhotos';
 import nodemailer from 'nodemailer';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -344,7 +346,7 @@ function createImageFromBuffer(name: string, data: Buffer, mime?: string): PdfIm
 
 async function createEvidenceImage(name: string, data: Buffer): Promise<PdfImage | null> {
   try {
-    const resized = await sharp(data, { failOn: 'none' })
+    let resized = await sharp(data, { failOn: 'none' })
       .rotate()
       .resize({
         width: PDF_PHOTO_MAX_WIDTH,
@@ -354,6 +356,10 @@ async function createEvidenceImage(name: string, data: Buffer): Promise<PdfImage
       })
       .jpeg({ quality: PDF_PHOTO_QUALITY, mozjpeg: true })
       .toBuffer();
+    // Bound the download size even for 40 high-detail evidence photos.
+    if (resized.length > 90_000) {
+      resized = await sharp(resized).resize(320, 320, { fit: 'inside' }).jpeg({ quality: 60 }).toBuffer();
+    }
     return createImageFromBuffer(name, resized, 'image/jpeg');
   } catch (err) {
     console.error('Failed to prepare OAKER PDF evidence image:', err);
@@ -418,8 +424,9 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
   }
 
   async function addPhoto(dataUrl: string) {
-    const parsed = parseDataUrl(dataUrl);
-    if (!parsed) return null;
+    const id = photoId(dataUrl);
+    const parsed = id ? { data: await getOakerPhoto(id, { inspectionId: inspection.id }) } : parseDataUrl(dataUrl);
+    if (!parsed?.data) return null;
     imageCount += 1;
     const pdfImage = await createEvidenceImage(`Photo${imageCount}`, parsed.data);
     if (!pdfImage) return null;
@@ -524,7 +531,7 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
     y -= 18;
 
     for (const response of responses) {
-      const photoImages = (await Promise.all((response.photos ?? []).slice(0, 4).map(addPhoto))).filter((item): item is PdfImage => Boolean(item));
+      const photoImages = (await Promise.all((response.photos ?? []).slice(0, PHOTOS_PER_QUESTION).map(addPhoto))).filter((item): item is PdfImage => Boolean(item));
       const hasPhotos = photoImages.length > 0;
       const photoBlockW = photoImages.length === 1 ? PDF_THUMB_WIDTH : PDF_THUMB_WIDTH * 2 + PDF_THUMB_GAP;
       const textWidth = hasPhotos ? PAGE_WIDTH - MARGIN * 2 - photoBlockW - 42 : 392;

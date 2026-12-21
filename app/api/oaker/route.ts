@@ -1,3 +1,4 @@
+import { photoId, photoLimitError } from '@/lib/oakerPhotos';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/authOptions';
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
 
   const role = normalizeRole(session.user.role);
   const url = new URL(request.url);
+  const archivedOnly = url.searchParams.get('stores') === 'archived';
   const requestedStoreId = url.searchParams.get('storeId');
   const parsedStoreId = requestedStoreId && /^\d+$/.test(requestedStoreId) ? Number(requestedStoreId) : undefined;
   const storeId = parsedStoreId;
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
 
   const [stores, inspections, stats, bankQuestions] = await Promise.all([
     getStores(),
-    getOakerInspections({ role: 'employee', storeId }, limit),
+    getOakerInspections({ role: 'employee', storeId, archivedOnly }, limit),
     getOakerQuestionStats(storeId),
     getOakerQuestionBank(),
   ]);
@@ -95,14 +97,31 @@ export async function POST(request: Request) {
 
   const bankQuestions = await getOakerQuestionBank();
   const questionById = new Map(bankQuestions.map((question) => [question.id, question]));
+  const questionIds = new Set<number>();
+  const photoIds = new Set<string>();
+  for (const item of incomingResponses) {
+    const id = Number(item?.questionId);
+    const photos = item?.photos ?? [];
+    if (!questionById.has(id) || questionIds.has(id) || !Array.isArray(photos)) {
+      return NextResponse.json({ error: 'Invalid or repeated question.' }, { status: 400 });
+    }
+    questionIds.add(id);
+    const error = photoLimitError(photos.length, photoIds.size + photos.length);
+    if (error) return NextResponse.json({ error }, { status: 400 });
+    for (const photo of photos) {
+      const key = photoId(photo);
+      if (!key || photoIds.has(key)) {
+        return NextResponse.json({ error: 'Invalid or repeated photo. Please remove it and upload again.' }, { status: 400 });
+      }
+      photoIds.add(key);
+    }
+  }
   const responses = incomingResponses.map((item: any) => {
     const questionId = Number(item.questionId);
     const question = questionById.get(questionId);
     const answer = item.answer as OakerAnswer;
     if (!question || !OAKER_ANSWERS.includes(answer)) return null;
-    const photos = Array.isArray(item.photos)
-      ? item.photos.filter((photo: unknown): photo is string => typeof photo === 'string' && photo.startsWith('data:'))
-      : [];
+    const photos: string[] = item.photos ?? [];
     return {
       questionId,
       section: question.section,
@@ -130,27 +149,32 @@ export async function POST(request: Request) {
     responses: cleanResponses,
   });
 
+  if (!inspection) {
+    if (!(await getStores()).some(store => store.id === storeId)) {
+      return NextResponse.json({ error: 'This store is archived or unavailable. You cannot submit a new check for it.' }, { status: 409 });
+    }
+    return NextResponse.json({ error: 'A photo is missing or already submitted. Check your evidence and reattach missing photos.' }, { status: 409 });
+  }
+
   let emailStatus: { sent: boolean; provider?: string; recipientCount: number; reason?: string } = {
     sent: false,
     recipientCount: 0,
     reason: 'not_attempted',
   };
 
-  if (inspection) {
-    try {
-      const recipients = await getOakerEmailRecipients(storeId);
-      emailStatus = { sent: false, recipientCount: recipients.length, reason: 'attempting' };
-      emailStatus = await sendOakerCheckCompletedEmail(inspection, recipients);
-      console.info('OAKER completion email status:', emailStatus);
-    } catch (err) {
-      console.error('Failed to send OAKER check completion email:', err);
-      const message = err instanceof Error ? err.message : '';
-      emailStatus = {
-        sent: false,
-        recipientCount: emailStatus.recipientCount,
-        reason: message.includes('SMTP_HOST') ? 'email_config_missing' : message.includes('Resend') ? 'email_provider_error' : 'send_failed',
-      };
-    }
+  try {
+    const recipients = await getOakerEmailRecipients(storeId);
+    emailStatus = { sent: false, recipientCount: recipients.length, reason: 'attempting' };
+    emailStatus = await sendOakerCheckCompletedEmail(inspection, recipients);
+    console.info('OAKER completion email status:', emailStatus);
+  } catch (err) {
+    console.error('Failed to send OAKER check completion email:', err);
+    const message = err instanceof Error ? err.message : '';
+    emailStatus = {
+      sent: false,
+      recipientCount: emailStatus.recipientCount,
+      reason: message.includes('SMTP_HOST') ? 'email_config_missing' : message.includes('Resend') ? 'email_provider_error' : 'send_failed',
+    };
   }
 
   return NextResponse.json({ inspection, emailStatus }, { status: 201 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { PHOTO_MAX_EDGE, PHOTO_UPLOAD_BYTES, PHOTOS_PER_CHECK, PHOTOS_PER_QUESTION, photoId, photoLimitError } from '@/lib/oakerPhotos';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,7 @@ type ResponseState = {
 };
 
 type CheckDraft = {
+  questions?: OakerQuestion[];
   storeId: string;
   mode: OakerMode;
   checkerName: string;
@@ -97,7 +99,7 @@ const ANSWER_STYLES: Record<OakerAnswer, string> = {
   yes: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   no: 'border-rose-200 bg-rose-50 text-rose-700',
   capex: 'border-amber-200 bg-amber-50 text-amber-700',
-  not_applicable: 'border-slate-200 bg-slate-100 text-slate-700',
+  not_applicable: 'border-blue-400 bg-blue-100 text-blue-800',
 };
 
 const ANSWER_OPTIONS: OakerAnswer[] = ['yes', 'no', 'capex', 'not_applicable'];
@@ -112,61 +114,49 @@ const DRAFT_KEY = 'oaker-check-draft-v1';
 const EMPTY_RESPONSE: ResponseState = { answer: '', comments: '', photos: [] };
 const MAX_PHOTO_SIZE_MB = 10;
 const MAX_PHOTO_SIZE_BYTES = MAX_PHOTO_SIZE_MB * 1024 * 1024;
-const PHOTO_MAX_DIMENSION = 1600;
-const PHOTO_JPEG_QUALITY = 0.74;
 
 function formatScore(inspection: Inspection) {
   return `${inspection.percentage.toFixed(1)}%`;
 }
 
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(new Error('Failed to read photo'));
-    reader.readAsDataURL(file);
-  });
-}
-
 async function compressPhoto(file: File) {
-  const dataUrl = await readFileAsDataUrl(file);
-  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to prepare photo'));
-    img.src = dataUrl;
-  });
-
-  const scale = Math.min(1, PHOTO_MAX_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight));
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const image = new Image();
+  image.src = URL.createObjectURL(file);
+  try {
+    await image.decode();
+  } catch {
+    throw new Error('Cannot open this image. Try a JPEG or PNG.');
+  } finally {
+    URL.revokeObjectURL(image.src);
+  }
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
   const context = canvas.getContext('2d');
-  if (!context) return dataUrl;
-  context.drawImage(image, 0, 0, width, height);
-  return canvas.toDataURL('image/jpeg', PHOTO_JPEG_QUALITY);
+  if (!context) throw new Error('Cannot prepare photo on this device.');
+  for (const edge of [PHOTO_MAX_EDGE, 1024, 800]) {
+    const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.72));
+    if (blob && blob.size <= PHOTO_UPLOAD_BYTES) return blob;
+  }
+  throw new Error('Could not compress this photo. Try a smaller image.');
 }
 
-function readFiles(files: File[]) {
-  return Promise.all(files.map(compressPhoto));
-}
-
-function createDraftResponses(responses: Record<number, ResponseState>): CheckDraft['responses'] {
-  return Object.fromEntries(
-    Object.entries(responses).map(([questionId, response]) => [
-      questionId,
-      { answer: response.answer, comments: response.comments },
-    ]),
-  );
+function discardPhotos(urls: string[]) {
+  if (!urls.length) return;
+  void fetch('/api/oaker/photos', {
+    method: 'DELETE',
+    body: JSON.stringify(urls),
+    keepalive: true,
+  }).catch(() => console.warn('Could not remove unused Oaker photos.'));
 }
 
 function hydrateDraftResponses(responses: CheckDraft['responses']): Record<number, ResponseState> {
   return Object.fromEntries(
     Object.entries(responses).map(([questionId, response]) => [
       questionId,
-      { answer: response.answer, comments: response.comments, photos: [] },
+      { answer: response.answer, comments: response.comments, photos: (response.photos ?? []).filter(url => photoId(url)) },
     ]),
   );
 }
@@ -176,6 +166,9 @@ export default function OakerPage() {
   const pageTitleRef = useRef<HTMLDivElement | null>(null);
   const activeQuestionRef = useRef<HTMLDivElement | null>(null);
   const { user, isLoading } = useCurrentUser();
+  const draftKey = `${DRAFT_KEY}:${user?.id}`;
+  const [upload, setUpload] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [stores, setStores] = useState<Store[]>([]);
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [latestByStore, setLatestByStore] = useState<Inspection[]>([]);
@@ -199,6 +192,9 @@ export default function OakerPage() {
   const isReportStep = questions.length > 0 && currentIndex >= questions.length;
   const currentQuestion = questions[currentIndex];
   const currentResponse = currentQuestion ? responses[currentQuestion.id] ?? EMPTY_RESPONSE : null;
+  const photoCount = Object.values(responses).reduce((sum, response) => sum + response.photos.length, 0);
+  const atQuestionLimit = currentResponse?.photos.length === PHOTOS_PER_QUESTION;
+  const atCheckLimit = photoCount >= PHOTOS_PER_CHECK;
   const completedCount = questions.filter((question) => responses[question.id]?.answer).length;
 
   const selectedStoreName = stores.find((store) => String(store.id) === storeId)?.name ?? '';
@@ -249,17 +245,22 @@ export default function OakerPage() {
   }, [user, isLoading, router]);
 
   useEffect(() => {
+    if (!user) return;
+    setDraft(null);
     try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
+      const raw = window.localStorage.getItem(draftKey) ?? window.localStorage.getItem(DRAFT_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as CheckDraft;
       if (parsed?.storeId && parsed?.mode && parsed?.responses) setDraft(parsed);
     } catch {
-      window.localStorage.removeItem(DRAFT_KEY);
+      setError('Could not load your saved check.');
     }
-  }, []);
+  }, [draftKey]);
+
+  const loadVersion = useRef(0);
 
   async function loadOaker(nextMode = mode, nextStoreId = storeId) {
+    const version = ++loadVersion.current;
     setLoading(true);
     setError('');
     try {
@@ -270,7 +271,13 @@ export default function OakerPage() {
       const payload = (await readJsonSafely(response)) as OakerPayload | null;
       if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load OAKER data'));
       const nextQuestions = Array.isArray(payload?.template?.questions) ? payload.template.questions : [];
-      setStores(Array.isArray(payload?.stores) ? payload.stores : []);
+      if (version !== loadVersion.current) return [];
+      const availableStores = Array.isArray(payload?.stores) ? payload.stores : [];
+      setStores(availableStores);
+      if (nextStoreId && !availableStores.some(store => String(store.id) === nextStoreId)) {
+        setStoreId('');
+        return [];
+      }
       setInspections(Array.isArray(payload?.inspections) ? payload.inspections : []);
       setLatestByStore(Array.isArray(payload?.latestByStore) ? payload.latestByStore : []);
       setQuestions(nextQuestions);
@@ -281,19 +288,14 @@ export default function OakerPage() {
       setError(err instanceof Error ? err.message : 'Failed to load OAKER data');
       return [];
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (!user) return;
-    loadOaker().catch(() => setError('Failed to load OAKER data'));
-  }, [user]);
-
-  useEffect(() => {
     if (!user || active) return;
     loadOaker(mode, storeId).catch(() => setError('Failed to refresh OAKER template'));
-  }, [mode, storeId]);
+  }, [user?.id, storeId, active]);
 
   function scrollToPageTitle(behavior: ScrollBehavior = 'smooth') {
     window.requestAnimationFrame(() => {
@@ -317,6 +319,8 @@ export default function OakerPage() {
     });
   }, [active, currentIndex]);
 
+  useEffect(() => setPhotoError(''), [currentIndex]);
+
   useEffect(() => {
     if (!active || !storeId || questions.length === 0) return;
     const nextDraft: CheckDraft = {
@@ -324,17 +328,18 @@ export default function OakerPage() {
       mode,
       checkerName,
       currentIndex,
-      responses: createDraftResponses(responses),
+      responses,
+      questions,
       notes,
       updatedAt: new Date().toISOString(),
     };
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(nextDraft));
+      window.localStorage.setItem(draftKey, JSON.stringify(nextDraft));
       setDraft(nextDraft);
     } catch {
       setError('This check is too large to save in this browser. Please submit before leaving the page.');
     }
-  }, [active, storeId, mode, checkerName, currentIndex, responses, notes, questions.length]);
+  }, [active, storeId, mode, checkerName, currentIndex, responses, notes, questions, draftKey]);
 
   function updateResponse(questionId: number, patch: Partial<ResponseState>) {
     setResponses((prev) => ({
@@ -348,20 +353,32 @@ export default function OakerPage() {
 
   async function handlePhotoChange(questionId: number, e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) return;
-    if (files.some((file) => file.size > MAX_PHOTO_SIZE_BYTES)) {
-      setError(`Each photo must be under ${MAX_PHOTO_SIZE_MB} MB.`);
-      e.target.value = '';
+    e.target.value = '';
+    if (!files.length || upload) return;
+    setPhotoError('');
+    const photos = [...(responses[questionId]?.photos ?? [])];
+    const warning = photoLimitError(photos.length + files.length, photoCount + files.length);
+    if (warning || files.some(file => file.size > MAX_PHOTO_SIZE_BYTES)) {
+      setPhotoError(warning || `Choose photos up to ${MAX_PHOTO_SIZE_MB} MB each. No photos added.`);
       return;
     }
-
+    let saved = 0;
     try {
-      const dataUrls = await readFiles(files);
-      updateResponse(questionId, {
-        photos: [...(responses[questionId]?.photos ?? []), ...dataUrls],
-      });
+      for (const file of files) {
+        setUpload(`Uploading photo ${saved + 1} of ${files.length}…`);
+        const response = await fetch('/api/oaker/photos', { method: 'POST', body: await compressPhoto(file) });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !photoId(payload?.url)) {
+          throw new Error(payload?.error || 'Upload failed. Check your connection and try again.');
+        }
+        photos.push(payload.url);
+        updateResponse(questionId, { photos: [...photos] });
+        saved++;
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to read photos');
+      setPhotoError(`${saved} of ${files.length} added. ${err instanceof Error ? err.message : 'Upload failed.'} Please reselect the remaining photos.`);
+    } finally {
+      setUpload('');
     }
   }
 
@@ -376,12 +393,15 @@ export default function OakerPage() {
     }
     setError('');
     setSuccess('');
-    setMode(nextMode);
-    const nextQuestions = nextMode === mode && questions.length > 0 ? questions : await loadOaker(nextMode, storeId);
+    const nextQuestions = await loadOaker(nextMode, storeId);
     if (nextQuestions.length === 0) {
       setError('No questions are available for this check.');
       return;
     }
+    if (draft && !window.confirm('Starting a new check will discard the saved check and its photos. Continue?')) return;
+    if (draft) discardDraft();
+    setMode(nextMode);
+    setPhotoError('');
     setResponses({});
     setNotes('');
     setCurrentIndex(0);
@@ -390,28 +410,42 @@ export default function OakerPage() {
 
   async function resumeDraft() {
     if (!draft) return;
+    if (!stores.some(store => String(store.id) === draft.storeId)) {
+      setError('This store is archived or unavailable. The saved check cannot be resumed.');
+      return;
+    }
     setError('');
     setSuccess('');
-    setStoreId(draft.storeId);
-    setMode(draft.mode);
+
     setCheckerName(draft.checkerName || '');
-    const draftQuestions = await loadOaker(draft.mode, draft.storeId);
+    const draftQuestions = draft.questions?.length ? draft.questions : await loadOaker(draft.mode, draft.storeId);
     if (draftQuestions.length === 0) {
       setError('Could not resume this saved check because the questions are no longer available.');
       return;
     }
+    setPhotoError('');
+    setStoreId(draft.storeId);
+    setMode(draft.mode);
+    setQuestions(draftQuestions);
     setResponses(hydrateDraftResponses(draft.responses ?? {}));
     setNotes(draft.notes ?? '');
     setCurrentIndex(Math.min(Math.max(draft.currentIndex ?? 0, 0), draftQuestions.length));
     setActive(true);
   }
 
-  function discardDraft() {
-    window.localStorage.removeItem(DRAFT_KEY);
+  function discardDraft(submitted = false) {
+    if (!submitted && draft) discardPhotos(Object.values(draft.responses).flatMap(response => response.photos ?? []));
+    try {
+      window.localStorage.removeItem(draftKey);
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      setError('Could not clear the saved check on this device.');
+    }
     setDraft(null);
   }
 
   async function submitCheck() {
+    if (upload || submitting) return;
     setError('');
     setSuccess('');
     if (completedCount !== questions.length) {
@@ -447,8 +481,7 @@ export default function OakerPage() {
       setActive(false);
       setResponses({});
       setNotes('');
-      discardDraft();
-      await loadOaker(mode, storeId);
+      discardDraft(true);
       scrollToPageTitle();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit OAKER check');
@@ -521,12 +554,10 @@ export default function OakerPage() {
             </Card>
 
             {draft ? (
-              <button
-                type="button"
-                onClick={resumeDraft}
+              <div
                 className="w-full rounded-2xl border border-amber-200 bg-amber-50 p-6 text-left shadow-card transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-lg"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                <button type="button" disabled={loading} onClick={resumeDraft} className="flex w-full flex-wrap items-center justify-between gap-4 text-left">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-widest text-amber-700">Saved progress</p>
                     <h2 className="mt-2 text-2xl font-semibold text-amber-950">Resume check</h2>
@@ -535,18 +566,17 @@ export default function OakerPage() {
                     </p>
                   </div>
                   <span className="rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white">Resume</span>
-                </div>
+                </button>
                 <button
                   type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    discardDraft();
+                  onClick={() => {
+                    if (window.confirm('Discard this saved check and its photos?')) discardDraft();
                   }}
                   className="mt-4 rounded-xl border border-amber-300 px-4 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                 >
                   Discard saved check
                 </button>
-              </button>
+              </div>
             ) : null}
 
             <div className="grid gap-5 md:grid-cols-2">
@@ -605,7 +635,7 @@ export default function OakerPage() {
                 <p className="text-xs uppercase tracking-wide text-sky-600">{selectedStoreName} · {mode === 'express' ? 'Express' : 'Full Experience'}</p>
                 <p className="text-sm font-semibold text-slate-900">{isReportStep ? 'Report and submit' : `Question ${currentIndex + 1} of ${questions.length}`}</p>
               </div>
-              <button type="button" onClick={() => setActive(false)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
+              <button type="button" disabled={!!upload || submitting} onClick={() => setActive(false)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
                 Exit
               </button>
             </div>
@@ -654,10 +684,10 @@ export default function OakerPage() {
                 </label>
 
                 <div className="flex items-center justify-between gap-3 pt-2">
-                  <Button type="button" variant="secondary" onClick={() => setCurrentIndex(Math.max(0, questions.length - 1))} disabled={submitting}>
+                  <Button type="button" variant="secondary" onClick={() => setCurrentIndex(Math.max(0, questions.length - 1))} disabled={submitting || !!upload}>
                     Previous
                   </Button>
-                  <Button type="button" onClick={submitCheck} disabled={submitting}>
+                  <Button type="button" onClick={submitCheck} disabled={submitting || !!upload}>
                     {submitting ? (
                       <span className="inline-flex items-center gap-2">
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/60 border-t-white" aria-hidden="true" />
@@ -706,17 +736,35 @@ export default function OakerPage() {
               </label>
 
               <label className="block text-sm font-medium text-slate-700">
-                Photos
+                Photos · {currentResponse.photos.length}/{PHOTOS_PER_QUESTION} for this question · {photoCount}/{PHOTOS_PER_CHECK} for this check
                 <input
+                  disabled={!!upload || atQuestionLimit || atCheckLimit}
                   key={currentQuestion.id}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   multiple
                   onChange={(e) => handlePhotoChange(currentQuestion.id, e)}
                   className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal file:mr-3 file:rounded-xl file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-sky-700"
                 />
               </label>
+
+              <label className="inline-flex min-h-11 items-center rounded-xl border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-800 focus-within:ring-2 has-[:disabled]:opacity-50 sm:hidden">
+                Take a photo
+                <input
+                  type="file"
+                  className="sr-only"
+                  capture="environment"
+                  accept="image/*"
+                  disabled={!!upload || atQuestionLimit || atCheckLimit}
+                  onChange={(e) => handlePhotoChange(currentQuestion.id, e)}
+                />
+              </label>
+              <p role="status" className="text-sm font-medium text-slate-600">
+                {upload || (atCheckLimit ? 'Check photo limit reached. Remove a photo to add another.'
+                  : atQuestionLimit ? 'Question photo limit reached. Remove a photo to add another.'
+                  : `Up to ${MAX_PHOTO_SIZE_MB} MB per photo. Wait for each upload before leaving.`)}
+              </p>
+              {photoError && <p role="alert" className="text-sm font-medium text-rose-700">{photoError}</p>}
 
               {currentResponse.photos.length > 0 ? (
                 <div className="grid grid-cols-3 gap-2">
@@ -725,7 +773,12 @@ export default function OakerPage() {
                       <img src={photo} alt={`Evidence ${index + 1}`} className="h-full w-full object-cover" />
                       <button
                         type="button"
-                        onClick={() => updateResponse(currentQuestion.id, { photos: currentResponse.photos.filter((_, itemIndex) => itemIndex !== index) })}
+                        disabled={!!upload}
+                        onClick={() => {
+                          setPhotoError('');
+                          updateResponse(currentQuestion.id, { photos: currentResponse.photos.filter((_, itemIndex) => itemIndex !== index) });
+                          discardPhotos([photo]);
+                        }}
                         className="absolute right-1 top-1 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-rose-600"
                       >
                         Remove
@@ -736,17 +789,17 @@ export default function OakerPage() {
               ) : null}
 
               <div className="flex items-center justify-between gap-3 pt-2">
-                <Button type="button" variant="secondary" onClick={() => setCurrentIndex((index) => Math.max(0, index - 1))} disabled={currentIndex === 0}>
+                <Button type="button" variant="secondary" onClick={() => setCurrentIndex((index) => Math.max(0, index - 1))} disabled={!!upload || currentIndex === 0}>
                   Previous
                 </Button>
-                <Button type="button" onClick={() => setCurrentIndex((index) => Math.min(questions.length, index + 1))}>
+                <Button type="button" disabled={!!upload} onClick={() => setCurrentIndex((index) => Math.min(questions.length, index + 1))}>
                   Next
                 </Button>
               </div>
             </Card>
             ) : null}
 
-            <Card title="Check Progress" description={`${completedCount} of ${questions.length} answered.`}>
+            <Card title="Check Progress" description={`${completedCount} of ${questions.length} answered · ${photoCount}/${PHOTOS_PER_CHECK} photos.`}>
               <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-sky-500" style={{ width: `${(completedCount / questions.length) * 100}%` }} />
               </div>
@@ -755,6 +808,7 @@ export default function OakerPage() {
                   <button
                     key={link.section}
                     type="button"
+                    disabled={!!upload || submitting}
                     onClick={() => setCurrentIndex(link.index)}
                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${currentQuestion?.section === link.section ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
                   >
@@ -763,6 +817,7 @@ export default function OakerPage() {
                 ))}
                 <button
                   type="button"
+                  disabled={!!upload || submitting}
                   onClick={() => setCurrentIndex(questions.length)}
                   className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${isReportStep ? 'border-sky-300 bg-sky-50 text-sky-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
                 >

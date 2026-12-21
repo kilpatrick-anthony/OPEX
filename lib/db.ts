@@ -1,3 +1,4 @@
+import { photoId } from '@/lib/oakerPhotos';
 import { neon } from '@neondatabase/serverless';
 import { OAKER_ANSWERS, OAKER_QUESTIONS, calculateOakerRating, type OakerAnswer, type OakerMode, type OakerQuestion, type OakerQuestionStats, type OakerRating } from '@/lib/oaker';
 import { DEFAULT_PORTAL_ACCESS, serializePortalAccess, type PortalKey } from '@/lib/portalAccess';
@@ -951,6 +952,51 @@ export async function updateOakerQuestion(
   return result[0] ? mapOakerQuestion(result[0]) : undefined;
 }
 
+// Photo requests do not need to seed the entire question bank on cold starts.
+let photoTableReady: Promise<void> | undefined;
+
+async function ensurePhotoTable() {
+  const sql = getSql();
+  photoTableReady ??= sql`CREATE TABLE IF NOT EXISTS oaker_photos (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      owner_id INTEGER NOT NULL,
+      inspection_id INTEGER REFERENCES oaker_inspections(id) ON DELETE CASCADE,
+      jpeg BYTEA NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`.then(() => undefined).catch(error => {
+    photoTableReady = undefined;
+    throw error;
+  });
+  await photoTableReady;
+}
+
+export async function saveOakerPhoto(userId: number, jpeg: Buffer) {
+  await ensurePhotoTable();
+  const sql = getSql();
+  const [row] = await sql`
+    INSERT INTO oaker_photos (owner_id, jpeg)
+    VALUES (${userId}, decode(${jpeg.toString('base64')}, 'base64')) RETURNING id
+  `;
+  return row.id as string;
+}
+
+export async function discardOakerPhotos(userId: number, ids: string[]) {
+  await ensurePhotoTable();
+  const sql = getSql();
+  await sql`DELETE FROM oaker_photos WHERE owner_id = ${userId} AND inspection_id IS NULL
+    AND id = ANY(${ids}::uuid[])`;
+}
+
+export async function getOakerPhoto(id: string, access: { userId: number } | { inspectionId: number }) {
+  await ensurePhotoTable();
+  const sql = getSql();
+  // Submitted evidence follows the same Oaker-wide access as the inspection detail route.
+  const [row] = 'userId' in access
+    ? await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND (owner_id = ${access.userId} OR inspection_id IS NOT NULL)`
+    : await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND inspection_id = ${access.inspectionId}`;
+  return row ? Buffer.from(row.jpeg) : null;
+}
+
 export async function createOakerInspection(data: {
   storeId: number;
   userId: number;
@@ -973,30 +1019,36 @@ export async function createOakerInspection(data: {
 }) {
   await ensureSchemaOnce();
   const sql = getSql();
-  const result = await sql`
-    INSERT INTO oaker_inspections (storeId, userId, checkerName, mode, score, maxScore, percentage, rating, notes, isOfficial)
-    VALUES (${data.storeId}, ${data.userId}, ${data.checkerName?.trim() || null}, ${data.mode}, ${data.score}, ${data.maxScore}, ${data.percentage}, ${data.rating}, ${data.notes ?? null}, COALESCE((SELECT isOfficialOakerChecker FROM users WHERE id = ${data.userId}), false))
-    RETURNING id
-  `;
-  const inspectionId = Number(result[0].id);
-
-  for (const response of data.responses) {
-    await sql`
+  await ensurePhotoTable();
+  const ids = data.responses.flatMap(response => response.photos ?? []).map(photoId);
+  // Lock every draft photo before creating anything. A missing or reused photo
+  // leaves the entire check unsubmitted, including its other photos.
+  const [result] = await sql`
+    WITH evidence AS (
+      SELECT id FROM oaker_photos
+      WHERE id = ANY(${ids}::uuid[]) AND owner_id = ${data.userId} AND inspection_id IS NULL
+      ORDER BY id FOR UPDATE
+    ), inspection AS (
+      INSERT INTO oaker_inspections (storeId, userId, checkerName, mode, score, maxScore, percentage, rating, notes, isOfficial)
+      SELECT s.id, ${data.userId}, ${data.checkerName?.trim() || null}, ${data.mode},
+        ${data.score}, ${data.maxScore}, ${data.percentage}, ${data.rating}, ${data.notes ?? null},
+        COALESCE((SELECT isOfficialOakerChecker FROM users WHERE id = ${data.userId}), false)
+      FROM stores s
+      WHERE s.id = ${data.storeId} AND s.isactive = true
+        AND (SELECT count(*) FROM evidence) = ${ids.length}
+      RETURNING id
+    ), attached AS (
+      UPDATE oaker_photos SET inspection_id = inspection.id FROM inspection
+      WHERE oaker_photos.id IN (SELECT id FROM evidence)
+    ), answers AS (
       INSERT INTO oaker_responses (inspectionId, questionId, section, standard, weighting, answer, comments, photos)
-      VALUES (
-        ${inspectionId},
-        ${response.questionId},
-        ${response.section},
-        ${response.standard},
-        ${response.weighting},
-        ${response.answer},
-        ${response.comments ?? null},
-        ${JSON.stringify(response.photos ?? [])}
-      )
-    `;
-  }
-
-  return getOakerInspectionById(inspectionId);
+      SELECT inspection.id, r."questionId", r.section, r.standard, r.weighting, r.answer, r.comments, r.photos::text
+      FROM inspection CROSS JOIN jsonb_to_recordset(${JSON.stringify(data.responses)}::jsonb)
+        AS r("questionId" int, section text, standard text, weighting real, answer text, comments text, photos jsonb)
+    )
+    SELECT id FROM inspection
+  `;
+  return result ? getOakerInspectionById(Number(result.id)) : null;
 }
 
 export async function getOakerInspectionById(id: number) {
@@ -1132,7 +1184,7 @@ export async function updateOakerInspection(data: {
   return getOakerInspectionById(data.inspectionId);
 }
 
-export async function getOakerInspections(filters: { storeId?: number; role: string; userStoreId?: number | null }, limit = 50): Promise<OakerInspectionRecord[]> {
+export async function getOakerInspections(filters: { archivedOnly?: boolean; storeId?: number; role: string; userStoreId?: number | null }, limit = 50): Promise<OakerInspectionRecord[]> {
   await ensureSchemaOnce();
   const sql = getSql();
   const isManager = filters.role === 'manager';
@@ -1163,9 +1215,10 @@ export async function getOakerInspections(filters: { storeId?: number; role: str
      JOIN users u ON u.id = i.userid
      WHERE ($1 = false OR i.storeid = $2)
        AND ($3::int IS NULL OR i.storeid = $3)
+       AND s.isactive = $5
      ORDER BY i.submittedat DESC
      LIMIT $4`,
-    [isManager, userStoreId, storeId, limit],
+    [isManager, userStoreId, storeId, limit, !filters.archivedOnly],
   );
 
   return result.map((item: any) => ({
@@ -1195,6 +1248,7 @@ export async function getOakerQuestionStats(storeId?: number): Promise<OakerQues
        COUNT(*) FILTER (WHERE r.answer IN ('no', 'capex') AND i.storeid = $1 AND i.submittedat >= NOW() - INTERVAL '60 days')::int as "recentFailureCount"
      FROM oaker_responses r
      JOIN oaker_inspections i ON i.id = r.inspectionid
+     JOIN stores s ON s.id = i.storeid AND s.isactive = true
      GROUP BY r.questionid
      ORDER BY "failureCount" DESC`,
     [storeId ?? null],
