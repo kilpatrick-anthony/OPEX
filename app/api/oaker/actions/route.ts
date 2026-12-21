@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { authOptions } from '@/lib/authOptions';
 import { actionDatabase, getUserById } from '@/lib/db';
 import { CURRENT_OAKER_STORES } from '@/lib/oakerStores';
-import { photoId } from '@/lib/oakerPhotos';
+import { photoId, PHOTO_PATH } from '@/lib/oakerPhotos';
 import { priorities, statuses, transitions, type Action, type Activity } from '@/lib/actionPlan';
 import { notifyNewActions } from '@/lib/actionMail';
 
@@ -16,13 +16,14 @@ async function access() {
   if (!session?.user?.id) return null;
   const user = await getUserById(Number(session.user.id));
   if (!user?.isActive || (user.role !== 'super_admin' && !user.portalAccess.includes('oaker'))) return null;
-  const reviewer = ['director', 'super_admin'].includes(user.role) || user.isOfficialOakerChecker;
+  const canDelete = ['director', 'super_admin'].includes(user.role);
+  const reviewer = canDelete || user.isOfficialOakerChecker;
   const sql = await actionDatabase();
   const stores = await sql`
     SELECT id, name FROM stores WHERE isactive AND (${reviewer} OR id = ${user.storeId})
       AND lower(trim(name)) = ANY(${Array.from(CURRENT_OAKER_STORES)}::text[]) ORDER BY name
   `;
-  return { sql, user, reviewer, stores };
+  return { sql, user, reviewer, stores, canDelete };
 }
 
 export async function GET() {
@@ -34,7 +35,7 @@ export async function GET() {
     FROM oaker_actions WHERE store = ANY(${stores.map(s => s.id)}::int[])
     ORDER BY resolved NULLS FIRST, created, id
   `;
-  return NextResponse.json({ reviewer, stores, actions });
+  return NextResponse.json({ reviewer, stores, actions, canDelete: ctx.canDelete });
 }
 
 export async function POST(request: Request) {
@@ -114,4 +115,35 @@ export async function POST(request: Request) {
   }
   if (!row) return error('The action or evidence changed. Refresh and try again.', 409);
   return NextResponse.json({ id: row.id });
+}
+
+export async function DELETE(request: Request) {
+  const ctx = await access();
+  if (!ctx?.canDelete) return error('Only directors and super admins can delete actions.', 403);
+  const { sql, stores } = ctx;
+  const { id, store, revision } = (await request.json().catch(() => null)) ?? {};
+  if (![id, store, revision].every(n => Number.isInteger(n) && n > 0 && n <= 2147483647)) {
+    return error('Invalid action details.');
+  }
+  if (!stores.some(s => s.id === store)) return error('Store unavailable.', 403);
+
+  // Mail records cascade. Only delete photos uploaded directly to this action.
+  const [deleted] = await sql`
+    WITH removed AS (
+      DELETE FROM oaker_actions
+      WHERE id = ${id} AND store = ${store} AND revision = ${revision}
+        AND EXISTS (SELECT 1 FROM stores WHERE id = ${store} AND isactive)
+      RETURNING id, history
+    ), evidence AS (
+      SELECT url FROM removed
+      CROSS JOIN LATERAL jsonb_array_elements(history) AS entry
+      CROSS JOIN LATERAL jsonb_array_elements_text(entry->'photos') AS photo(url)
+    ), cleanup AS (
+      DELETE FROM oaker_photos WHERE action_store = ${store} AND inspection_id IS NULL
+        AND (${PHOTO_PATH}::text || id::text) IN (SELECT url FROM evidence)
+    )
+    SELECT id FROM removed
+  `;
+  if (!deleted) return error('This action changed or was removed. Close it and refresh before trying again.', 409);
+  return NextResponse.json({ id: deleted.id });
 }

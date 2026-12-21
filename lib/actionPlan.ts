@@ -15,7 +15,7 @@ export type Action = {
   created: string; resolved: string | null; failures: number; revision: number;
   history: Activity[];
 };
-export type Plan = { stores: { id: number; name: string }[]; actions: Action[]; reviewer: boolean };
+export type Plan = { stores: { id: number; name: string }[]; actions: Action[]; reviewer: boolean; canDelete: boolean };
 
 export function transitions(action: Pick<Action, 'kind' | 'status'>, reviewer: boolean): Status[] {
   if (action.status === 'resolved') return [];

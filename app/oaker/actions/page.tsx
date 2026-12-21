@@ -183,6 +183,12 @@ export default function ActionPlans() {
       </main>
       {selected && plan && <ActionDialog plan={plan} action={selected === 'new' ? undefined : selected} store={store}
         close={() => { setSelected(undefined); void load(); }}
+        deleted={id => {
+          setSelected(undefined);
+          setPlan({ ...plan, actions: plan.actions.filter(a => a.id !== id) });
+          setMessage(`Action #${id} deleted.`);
+          void load();
+        }}
         saved={(id, locationId, nextStatus) => {
           setSelected(undefined);
           if (filter !== 'Awaiting review' || selected === 'new') {
@@ -196,8 +202,9 @@ export default function ActionPlans() {
   );
 }
 
-function ActionDialog({ action, plan, store, close, saved }: {
+function ActionDialog({ action, plan, store, close, saved, deleted }: {
   action?: Action; plan: Plan; store: number; close: () => void;
+  deleted: (id: number) => void;
   saved: (id: number, store: number, status: Status) => void;
 }) {
   const [locationId, setLocationId] = useState(action?.store ?? store);
@@ -241,6 +248,31 @@ function ActionDialog({ action, plan, store, close, saved }: {
     }
   }
 
+  async function deleteAction() {
+    if (!action || !plan.canDelete || busy) return;
+    const { id, store, revision } = action;
+    if (!window.confirm(
+      `Permanently delete action #${id} for ${storeName}?\n\n${action.title}\n\n` +
+      'This removes its history and follow-up photos and stops future reminders. Original inspection records stay intact. This cannot be undone.'
+    )) return;
+
+    setBusy('Deleting…');
+    setError('');
+    try {
+      const response = await fetch('/api/oaker/actions', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, store, revision }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not delete action.');
+      discardPhotos(photos);
+      deleted(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete action.');
+      setBusy('');
+    }
+  }
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -272,7 +304,14 @@ function ActionDialog({ action, plan, store, close, saved }: {
       <form onSubmit={submit} onChange={() => setDirty(true)} className="space-y-3 text-sm font-medium">
         <fieldset disabled={!!busy} className="min-w-0 space-y-3">
           {action && <div className="space-y-3">
-            <h2 className="text-lg font-semibold">{action.title}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="min-w-0 flex-1 basis-44 text-lg font-semibold">{action.title}</h2>
+              {plan.canDelete && <button type="button" onClick={deleteAction}
+                className="min-h-11 rounded-xl border border-rose-200 px-3 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                Delete action
+              </button>}
+            </div>
+            {action.resolved && error && <p role="alert" className="text-rose-700">{error}</p>}
             {reviewing ? (
               <div className="space-y-3 rounded-2xl border border-purple-300 bg-purple-50 p-3">
                 <h3 className="text-lg font-bold text-purple-950">Review submission</h3>

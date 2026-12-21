@@ -167,11 +167,43 @@ insert into users(id,name,email,password,role,storeid,isofficialoakerchecker) va
   await m.createOakerInspection(check);
   assert.equal((await get()).actions.filter((a) => a.kind === 'no').length, 2);
   assert.equal((await find('no')).failures, 1);
+  const remove = async ({ id, store, revision }, expected) => {
+    const result = await m.DELETE(new Request('http://local/', {
+      method: 'DELETE',
+      body: JSON.stringify({ id, store, revision }),
+    }));
+    assert.equal(result.status, expected);
+  };
+  const adhoc = await find('adhoc');
+  const resolved = (await get()).actions.find(a => a.resolved);
+  for (global.uid of [2, 3, 4]) {
+    assert.equal((await get()).canDelete, false);
+    await remove(adhoc, 403);
+  }
+  global.uid = 1;
+  assert.equal((await get()).canDelete, true);
+  await remove({ ...adhoc, revision: adhoc.revision + 1 }, 409);
+  await remove({ ...adhoc, store: 102 }, 409);
+  await remove(adhoc, 200);
+  assert.equal(await find('adhoc'), undefined);
+  assert.equal((await sql.query('select * from oaker_action_mail where action=$1', [adhoc.id])).length, 0);
+  assert.equal(await m.getOakerPhoto(adhoc.history[0].photos[0].split('=')[1], { userId: 1 }), null);
+  assert.ok(await m.getOakerPhoto(proof.split('=')[1], { userId: 1 }));
+  await db.exec(`insert into users(id,name,email,password,role)
+    values (5,'Admin','admin@example.org','x','super_admin')`);
+  global.uid = 5;
+  assert.equal((await get()).canDelete, true);
+  await remove(resolved, 200);
+  assert.equal(await m.getOakerPhoto(proof.split('=')[1], { userId: 5 }), null);
+  const source = resolved.history[0];
+  assert.ok(await m.getOakerPhoto(source.photos[0].split('=')[1], { inspectionId: source.inspection }));
+  assert.ok(await m.getOakerInspectionById(source.inspection));
+  assert.equal((await get()).actions.length, 2);
   await db.exec('update stores set isactive=false where id=101');
   assert.equal((await m.dispatchActions()).sent, 0);
   assert.equal((await get()).actions.length, 0);
   assert.equal((await m.cron(new Request('http://local'))).status, 401);
-  console.log('PASS full workflow, evidence, permissions, delays, mail retry, archived stores');
+  console.log('PASS full workflow, evidence, permissions, delays, mail retry, deletion, archived stores');
   await db.close();
 })().catch((e) => {
   console.error(e.message, e.stack.slice(0, 600), e.query?.slice(0, 500));
