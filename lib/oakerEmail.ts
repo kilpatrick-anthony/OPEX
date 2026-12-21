@@ -1,6 +1,6 @@
 import { getOakerPhoto } from '@/lib/db';
 import { photoId, PHOTOS_PER_QUESTION } from '@/lib/oakerPhotos';
-import nodemailer from 'nodemailer';
+import { getTransport } from '@/lib/oakerTransport';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync, deflateSync } from 'node:zlib';
@@ -64,24 +64,6 @@ const PDF_THUMB_WIDTH = 136;
 const PDF_THUMB_HEIGHT = 104;
 const PDF_THUMB_GAP = 12;
 const PDF_THUMB_ROW_HEIGHT = 120;
-
-function getTransport() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT ?? 587);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-
-  if (!host || !user || !pass) {
-    throw new Error('SMTP_HOST, SMTP_USER and SMTP_PASS must be set to send email.');
-  }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass },
-  });
-}
 
 type OakerEmailSendResult = {
   sent: boolean;

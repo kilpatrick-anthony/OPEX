@@ -1,6 +1,7 @@
 {
   "framework": "nextjs",
   "crons": [
+    { "path": "/api/reports/oaker-actions", "schedule": "0 8 * * *" },
     {
       "path": "/api/reports/weekly-payroll",
       "schedule": "0 9 * * 1"

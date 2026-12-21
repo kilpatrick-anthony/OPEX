@@ -963,7 +963,9 @@ async function ensurePhotoTable() {
       inspection_id INTEGER REFERENCES oaker_inspections(id) ON DELETE CASCADE,
       jpeg BYTEA NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )`.then(() => undefined).catch(error => {
+    )`.then(async () => {
+    await sql`ALTER TABLE oaker_photos ADD COLUMN IF NOT EXISTS action_store INTEGER`;
+  }).catch(error => {
     photoTableReady = undefined;
     throw error;
   });
@@ -983,7 +985,7 @@ export async function saveOakerPhoto(userId: number, jpeg: Buffer) {
 export async function discardOakerPhotos(userId: number, ids: string[]) {
   await ensurePhotoTable();
   const sql = getSql();
-  await sql`DELETE FROM oaker_photos WHERE owner_id = ${userId} AND inspection_id IS NULL
+  await sql`DELETE FROM oaker_photos WHERE owner_id = ${userId} AND inspection_id IS NULL AND action_store IS NULL
     AND id = ANY(${ids}::uuid[])`;
 }
 
@@ -992,9 +994,42 @@ export async function getOakerPhoto(id: string, access: { userId: number } | { i
   const sql = getSql();
   // Submitted evidence follows the same Oaker-wide access as the inspection detail route.
   const [row] = 'userId' in access
-    ? await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND (owner_id = ${access.userId} OR inspection_id IS NOT NULL)`
+    ? await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND (
+        (owner_id = ${access.userId} AND action_store IS NULL) OR inspection_id IS NOT NULL OR
+        EXISTS (SELECT 1 FROM users u WHERE u.id = ${access.userId} AND u.isactive AND action_store IS NOT NULL
+          AND (u.storeid = action_store OR u.role IN ('director','super_admin') OR u.isofficialoakerchecker))
+      )`
     : await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND inspection_id = ${access.inspectionId}`;
   return row ? Buffer.from(row.jpeg) : null;
+}
+
+let actionsReady: Promise<void> | undefined;
+
+export async function actionDatabase() {
+  const sql = getSql();
+  actionsReady ??= (async () => {
+    await ensureSchemaOnce();
+    await ensurePhotoTable();
+    await sql`CREATE TABLE IF NOT EXISTS oaker_actions (
+      id SERIAL PRIMARY KEY, store INTEGER NOT NULL REFERENCES stores(id), question INTEGER,
+      title TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+      owner TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'Normal', target DATE,
+      created TIMESTAMPTZ NOT NULL DEFAULT now(), resolved TIMESTAMPTZ,
+      failures INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 1, history JSONB NOT NULL
+    )`;
+    await sql`CREATE UNIQUE INDEX IF NOT EXISTS oaker_outstanding_standard
+      ON oaker_actions(store, question) WHERE resolved IS NULL AND question IS NOT NULL`;
+    await sql`CREATE TABLE IF NOT EXISTS oaker_action_mail (
+      action INTEGER REFERENCES oaker_actions(id) ON DELETE CASCADE,
+      stage INTEGER NOT NULL, recipient TEXT NOT NULL, claimed TIMESTAMPTZ NOT NULL DEFAULT now(),
+      sent TIMESTAMPTZ, PRIMARY KEY (action, stage, recipient)
+    )`;
+  })().catch(error => {
+    actionsReady = undefined;
+    throw error;
+  });
+  await actionsReady;
+  return sql;
 }
 
 export async function createOakerInspection(data: {
@@ -1017,16 +1052,14 @@ export async function createOakerInspection(data: {
     photos?: string[];
   }>;
 }) {
-  await ensureSchemaOnce();
-  const sql = getSql();
-  await ensurePhotoTable();
+  const sql = await actionDatabase();
   const ids = data.responses.flatMap(response => response.photos ?? []).map(photoId);
   // Lock every draft photo before creating anything. A missing or reused photo
   // leaves the entire check unsubmitted, including its other photos.
   const [result] = await sql`
     WITH evidence AS (
       SELECT id FROM oaker_photos
-      WHERE id = ANY(${ids}::uuid[]) AND owner_id = ${data.userId} AND inspection_id IS NULL
+      WHERE id = ANY(${ids}::uuid[]) AND owner_id = ${data.userId} AND inspection_id IS NULL AND action_store IS NULL
       ORDER BY id FOR UPDATE
     ), inspection AS (
       INSERT INTO oaker_inspections (storeId, userId, checkerName, mode, score, maxScore, percentage, rating, notes, isOfficial)
@@ -1045,6 +1078,22 @@ export async function createOakerInspection(data: {
       SELECT inspection.id, r."questionId", r.section, r.standard, r.weighting, r.answer, r.comments, r.photos::text
       FROM inspection CROSS JOIN jsonb_to_recordset(${JSON.stringify(data.responses)}::jsonb)
         AS r("questionId" int, section text, standard text, weighting real, answer text, comments text, photos jsonb)
+      RETURNING *
+    ), failures AS (
+      INSERT INTO oaker_actions AS a (store, question, title, kind, failures, history)
+      SELECT ${data.storeId}, questionid, standard, answer, 1,
+        jsonb_build_array(jsonb_build_object(
+          'at', now(), 'by', COALESCE(${data.checkerName?.trim() || null}::text, (SELECT name FROM users WHERE id = ${data.userId})),
+          'label', CASE WHEN answer = 'no' THEN 'No' ELSE 'Capex' END, 'text', COALESCE(comments,''),
+          'photos', COALESCE(photos::jsonb,'[]'::jsonb), 'inspection', inspectionid,
+          'mode', ${data.mode}::text, 'standard', standard, 'section', section
+        ))
+      FROM answers WHERE answer IN ('no','capex') ORDER BY questionid
+      ON CONFLICT (store, question) WHERE resolved IS NULL AND question IS NOT NULL
+      DO UPDATE SET failures = a.failures + 1, revision = a.revision + 1,
+        kind = CASE WHEN a.kind = 'capex' THEN a.kind ELSE excluded.kind END,
+        status = CASE WHEN a.status = 'review' THEN 'progress' ELSE a.status END,
+        history = a.history || excluded.history
     )
     SELECT id FROM inspection
   `;

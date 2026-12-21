@@ -1,3 +1,5 @@
+import { notifyNewActions } from '@/lib/actionMail';
+import { CURRENT_OAKER_STORES } from '@/lib/oakerStores';
 import { photoId, photoLimitError } from '@/lib/oakerPhotos';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
@@ -11,20 +13,6 @@ export const dynamic = 'force-dynamic';
 function normalizeRole(role: string | undefined) {
   return ['employee', 'manager', 'director', 'super_admin'].includes(role || '') ? role! : 'employee';
 }
-
-const CURRENT_OAKER_STORES = new Set([
-  'arnotts',
-  'blackrock',
-  'cork',
-  'dundalk',
-  'dun laoghaire',
-  'hansfield',
-  'kildare village',
-  'maynooth',
-  'nutgrove',
-  'south anne street',
-  'swords pavilions',
-]);
 
 export async function GET(request: Request) {
   const session = (await getServerSession(authOptions)) as any;
@@ -154,6 +142,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'This store is archived or unavailable. You cannot submit a new check for it.' }, { status: 409 });
     }
     return NextResponse.json({ error: 'A photo is missing or already submitted. Check your evidence and reattach missing photos.' }, { status: 409 });
+  }
+
+  if (cleanResponses.some((response: { answer: OakerAnswer }) => response.answer === 'no' || response.answer === 'capex')) {
+    await notifyNewActions(storeId);
   }
 
   let emailStatus: { sent: boolean; provider?: string; recipientCount: number; reason?: string } = {
