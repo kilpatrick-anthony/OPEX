@@ -32,7 +32,8 @@ export function manages(actor: HrActor, person: HrPerson) {
 export async function listHrPeople(actor: HrActor, includeArchived = false) {
   const sql = await hrDatabase();
   return await sql`
-    SELECT p.*, p.start_date::text, s.name AS store
+    SELECT p.*, p.start_date::text, s.name AS store,
+      ARRAY(SELECT extra.name FROM stores extra WHERE extra.id = ANY(p.secondary_store_ids) ORDER BY extra.name) AS secondary_stores
     FROM hr_people p LEFT JOIN stores s ON s.id = p.store_id
     WHERE (p.archived_at IS NULL OR (${actor.isDirector} AND ${includeArchived}))
       AND (${actor.isDirector} OR p.user_id = ${actor.id} OR p.store_id = ANY(${actor.stores}::integer[]))
@@ -43,7 +44,8 @@ export async function listHrPeople(actor: HrActor, includeArchived = false) {
 export async function getHrPerson(actor: HrActor, id: number) {
   const sql = await hrDatabase();
   const [person] = await sql`
-    SELECT p.*, p.start_date::text, s.name AS store
+    SELECT p.*, p.start_date::text, s.name AS store,
+      ARRAY(SELECT extra.name FROM stores extra WHERE extra.id = ANY(p.secondary_store_ids) ORDER BY extra.name) AS secondary_stores
     FROM hr_people p LEFT JOIN stores s ON s.id = p.store_id
     WHERE p.id = ${id} AND (
       ${actor.isDirector} OR (p.archived_at IS NULL AND (p.user_id = ${actor.id} OR p.store_id = ANY(${actor.stores}::integer[])))

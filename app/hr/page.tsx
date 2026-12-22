@@ -75,7 +75,8 @@ export default async function HrPage({ searchParams }: {
     showSetup ? sql`SELECT u.id, u.email FROM users u WHERE u.role <> 'manager' AND (u.isactive OR u.id = ${person?.user_id ?? null})
       AND NOT EXISTS (SELECT 1 FROM hr_people p WHERE p.user_id = u.id AND p.id IS DISTINCT FROM ${person?.id ?? null}::integer)
       ORDER BY u.email` : [],
-    showSetup ? sql`SELECT id, name FROM stores WHERE isactive OR id = ${person?.store_id ?? null} ORDER BY name` : [],
+    showSetup ? sql`SELECT id, name, isactive FROM stores WHERE isactive OR id = ${person?.store_id ?? null}
+      OR id = ANY(${person?.secondary_store_ids ?? []}::integer[]) ORDER BY name` : [],
     showSetup && person?.user_id ? sql`SELECT store_id FROM hr_store_leads WHERE user_id = ${person.user_id}` : [],
     person && actor.isDirector ? sql`SELECT event, created_at FROM hr_events WHERE person_id = ${person.id} ORDER BY id DESC LIMIT 10` : [],
   ]);
@@ -105,6 +106,9 @@ export default async function HrPage({ searchParams }: {
             {person ? [person.title, person.store ?? 'Field based', person.archived_at ? 'Archived' : ''].filter(Boolean).join(' · ')
               : overview ? 'Employee records, reviews, training and upcoming deadlines' : 'Your training, reviews, documents and goals'}
           </p>
+          {person && person.secondary_stores.length > 0 && <p className="mt-1 text-sm text-violet-100">
+            Secondary locations · {person.secondary_stores.join(', ')}
+          </p>}
         </section>
 
         {!person && personId ? <p className="hr-panel">This employee profile is unavailable.</p> : null}

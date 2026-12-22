@@ -31,6 +31,9 @@ export async function saveProfile(form: FormData) {
   const title = value(form, 'title');
   const user = positive(value(form, 'user'));
   const store = positive(value(form, 'store'));
+  const editsSecondaryLocations = form.get('edit_secondary_locations') === 'yes';
+  const submittedLocations = form.getAll('secondary_store').map((entry) => typeof entry === 'string' ? positive(entry) : null);
+  const secondaryStores = [...new Set(submittedLocations.filter((location): location is number => location !== null && location !== store))];
   const start = date(value(form, 'start'));
   const email = value(form, 'create_email').toLowerCase();
   const archived = form.get('archived') === 'on';
@@ -45,6 +48,11 @@ export async function saveProfile(form: FormData) {
   if (user && !(await sql`SELECT 1 FROM users WHERE id = ${user} AND role <> 'manager'
     AND (isactive OR id = (SELECT user_id FROM hr_people WHERE id = ${id}))`).length) return error('login');
   if (store && !(await sql`SELECT 1 FROM stores WHERE id = ${store} AND (isactive OR id = (SELECT store_id FROM hr_people WHERE id = ${id}))`).length) return error('fields');
+  if (editsSecondaryLocations && (submittedLocations.includes(null) || secondaryStores.length && (await sql`
+    SELECT id FROM stores WHERE id = ANY(${secondaryStores}::integer[]) AND (
+      isactive OR id = ANY(COALESCE((SELECT secondary_store_ids FROM hr_people WHERE id = ${id}), ARRAY[]::integer[]))
+    )
+  `).length !== secondaryStores.length)) return error('locations');
   const password = email ? await hashPassword(randomBytes(32).toString('base64url')) : null;
   const checklist = !id && form.get('checklist') === 'on' ? coreChecklist : [];
   let saved: number;
@@ -61,11 +69,13 @@ export async function saveProfile(form: FormData) {
         SELECT COALESCE((SELECT id FROM new_login), ${user}::integer) AS id
       ), updated AS (
         UPDATE hr_people p SET name = ${name}, title = ${title}, user_id = selected_login.id, store_id = ${store}, start_date = ${start},
+          secondary_store_ids = CASE WHEN ${editsSecondaryLocations} THEN ${secondaryStores}::integer[]
+            ELSE array_remove(p.secondary_store_ids, ${store}::integer) END,
           archived_at = CASE WHEN ${archived} THEN COALESCE(p.archived_at, now()) END
         FROM prior, selected_login WHERE p.id = prior.id RETURNING p.id
       ), inserted AS (
-        INSERT INTO hr_people (name, title, user_id, store_id, start_date)
-        SELECT ${name}, ${title}, id, ${store}, ${start} FROM selected_login WHERE ${id}::integer IS NULL
+        INSERT INTO hr_people (name, title, user_id, store_id, start_date, secondary_store_ids)
+        SELECT ${name}, ${title}, id, ${store}, ${start}, ${editsSecondaryLocations ? secondaryStores : []}::integer[] FROM selected_login WHERE ${id}::integer IS NULL
         RETURNING id
       ), changed AS (
         SELECT id FROM updated UNION ALL SELECT id FROM inserted
