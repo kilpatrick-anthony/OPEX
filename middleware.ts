@@ -6,6 +6,7 @@ import { OPEX_SESSION_VERSION } from '@/lib/sessionVersion';
 const OPEX_PREFIXES = ['/dashboard', '/requests', '/approval', '/reports', '/audit'];
 
 function requiredPortalForPath(pathname: string): PortalKey | null {
+  if (['/hr', '/api/hr'].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) return 'hr';
   if (pathname === '/api/oaker' || pathname.startsWith('/api/oaker/')) return 'oaker';
   if (
     pathname === '/api/dashboard' ||
@@ -74,6 +75,8 @@ export const config = {
     '/reports/:path*',
     '/audit/:path*',
     '/oaker/:path*',
+    '/hr/:path*',
+    '/api/hr/:path*',
     '/api/dashboard',
     '/api/audit',
     '/api/requests/:path*',

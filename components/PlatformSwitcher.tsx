@@ -7,7 +7,7 @@ import { useCurrentUser } from '@/lib/userContext';
 import { userCanAccessPortal } from '@/lib/portalAccess';
 
 type Platform = {
-  key: 'opex' | 'oaker';
+  key: 'opex' | 'oaker' | 'hr';
   label: string;
   description: string;
   href: string;
@@ -16,6 +16,7 @@ type Platform = {
 const PLATFORMS: Platform[] = [
   { key: 'opex', label: 'OPEX', description: 'Operational Expenditure', href: '/dashboard' },
   { key: 'oaker', label: 'OAKER Experience', description: 'Store Standards', href: '/oaker' },
+  { key: 'hr', label: 'HR', description: 'People, Training & Compliance', href: '/hr' },
 ];
 
 export function PlatformSwitcher({ current }: { current: Platform['key'] }) {

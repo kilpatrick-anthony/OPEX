@@ -53,9 +53,9 @@ export default function PortalPage() {
       key: 'hr' as PortalKey,
       title: 'HR',
       subtitle: 'People & Policies',
-      description: 'People records, policies, and team support.',
-      href: '#',
-      active: false,
+      description: 'Employee profiles, training and compliance, reviews, and action plans.',
+      href: '/hr',
+      active: true,
       color: 'from-amber-500 to-orange-500',
     },
   ].filter((tile) => user.role === 'super_admin' || userCanAccessPortal(user.portalAccess, tile.key));

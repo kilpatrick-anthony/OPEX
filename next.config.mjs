@@ -1,6 +1,7 @@
 const nextConfig = {
   reactStrictMode: true,
   experimental: {
+    serverActions: { bodySizeLimit: '3mb' },
     serverComponentsExternalPackages: ['pdfkit'],
   },
   typescript: {
