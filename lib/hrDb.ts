@@ -22,6 +22,18 @@ export async function hrDatabase() {
       archived_at timestamptz
     )`,
     sql`ALTER TABLE hr_people ADD COLUMN IF NOT EXISTS secondary_store_ids integer[] NOT NULL DEFAULT '{}'`,
+    sql`CREATE TABLE IF NOT EXISTS hr_profile_contacts (
+      person_id integer PRIMARY KEY REFERENCES hr_people(id) ON DELETE CASCADE,
+      email text NOT NULL,
+      phone text NOT NULL,
+      address text NOT NULL,
+      postcode text NOT NULL,
+      country text NOT NULL
+    )`,
+    sql`CREATE TABLE IF NOT EXISTS hr_profile_photos (
+      person_id integer PRIMARY KEY REFERENCES hr_people(id) ON DELETE CASCADE,
+      contents bytea NOT NULL
+    )`,
     sql`CREATE TABLE IF NOT EXISTS hr_store_leads (
       user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       store_id integer NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
