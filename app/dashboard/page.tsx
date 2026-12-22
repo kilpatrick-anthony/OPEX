@@ -56,6 +56,12 @@ const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriod }> = [
 ];
 
 const COLORS = ['#0ea5e9', '#0284c7', '#10b981', '#f59e0b', '#ef4444', '#7c3aed'];
+const formatSpendAxisTick = new Intl.NumberFormat('en-IE', {
+  style: 'currency',
+  currency: 'EUR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 4,
+}).format;
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -294,7 +300,7 @@ export default function DashboardPage() {
                   <BarChart data={chartSpendByStore} margin={{ top: 0, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="name" interval={0} height={84} tickLine={false} tick={<StoreNameTick x={0} y={0} payload={{ value: '' }} />} />
-                    <YAxis tick={{ fill: '#475569', fontSize: 12 }} tickFormatter={(v) => `€${(v / 1000).toFixed(0)}k`} />
+                    <YAxis width={84} tick={{ fill: '#475569', fontSize: 12 }} tickFormatter={formatSpendAxisTick} />
                     <Tooltip
                       formatter={(value: number, name: string) => [
                         formatCurrency(value),
