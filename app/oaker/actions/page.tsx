@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useCurrentUser } from '@/lib/userContext';
 import { OakerNavbar } from '@/components/OakerNavbar';
 import { Dialog } from '@/components/ui/dialog';
 import { age, kinds, priorities, statuses, transitions, type Action, type Plan, type Status } from '@/lib/actionPlan';
@@ -297,6 +299,8 @@ function ActionDialog({ action, plan, store, close, saved, deleted }: {
     }
   }
 
+  const { user } = useCurrentUser();
+  const canOpenHr = user?.role === 'super_admin' || user?.portalAccess.includes('hr');
   return (
     <Dialog open title={action ? `Action #${action.id} · ${storeName}` : 'Add an ad hoc action'}
       description={action ? `${kinds[action.kind]} · ${statuses[action.status]} · Opened ${date(action.created)}` : 'Record an issue outside a check.'}
@@ -306,6 +310,7 @@ function ActionDialog({ action, plan, store, close, saved, deleted }: {
           {action && <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="min-w-0 flex-1 basis-44 text-lg font-semibold">{action.title}</h2>
+              {canOpenHr && <Link href={`/hr/skills?finding=${action.id}`} className="text-sm font-semibold text-violet-800 underline">Assign HR coaching</Link>}
               {plan.canDelete && <button type="button" onClick={deleteAction}
                 className="min-h-11 rounded-xl border border-rose-200 px-3 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
                 Delete action
