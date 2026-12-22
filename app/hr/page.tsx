@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 import { getHrActor, getHrPerson, listHrPeople, listHrRecords, manages } from '@/lib/hrAccess';
 import { hrDatabase, type HrRecord } from '@/lib/hrDb';
+import { canViewProfileContact, getProfileContact, getProfilePhotoVersion } from '@/lib/hrProfileDetails';
+import { ProfileDetailsPanel } from './profileDetailsPanel';
 import { daysUntil, dublinDate, isDue, recordKinds, recordStatuses, type RecordKind } from '@/lib/hrTypes';
 import { employeeUpdate } from './actions';
 import { ProfileForm, StoreLeadForm, type AccountOption, type StoreOption } from './profileForm';
@@ -48,7 +50,7 @@ function recordStats(records: HrRecord[], today: string) {
 }
 
 export default async function HrPage({ searchParams }: {
-  searchParams: { person?: string; location?: string; error?: string; saved?: string; archived?: string };
+  searchParams: { person?: string; location?: string; error?: string; saved?: string; archived?: string; profile?: string };
 }) {
   const actor = await getHrActor();
   if (!actor) redirect('/portal');
@@ -71,13 +73,17 @@ export default async function HrPage({ searchParams }: {
   const mean = stats.scores.length ? (stats.scores.reduce((sum, score) => sum + score, 0) / stats.scores.length).toFixed(1) : '—';
   const sql = await hrDatabase();
   const showSetup = actor.isAdmin && (!personId || !!person);
-  const [users, stores, assigned, events] = await Promise.all([
+  const showPersonalDetails = person && canViewProfileContact(actor, person);
+  const [users, stores, assigned, events, contact, photoVersion] = await Promise.all([
     showSetup ? sql`SELECT u.id, u.email FROM users u WHERE u.role <> 'manager' AND (u.isactive OR u.id = ${person?.user_id ?? null})
       AND NOT EXISTS (SELECT 1 FROM hr_people p WHERE p.user_id = u.id AND p.id IS DISTINCT FROM ${person?.id ?? null}::integer)
       ORDER BY u.email` : [],
-    showSetup ? sql`SELECT id, name FROM stores WHERE isactive OR id = ${person?.store_id ?? null} ORDER BY name` : [],
+    showSetup ? sql`SELECT id, name, isactive FROM stores WHERE isactive OR id = ${person?.store_id ?? null}
+      OR id = ANY(${person?.secondary_store_ids ?? []}::integer[]) ORDER BY name` : [],
     showSetup && person?.user_id ? sql`SELECT store_id FROM hr_store_leads WHERE user_id = ${person.user_id}` : [],
     person && actor.isDirector ? sql`SELECT event, created_at FROM hr_events WHERE person_id = ${person.id} ORDER BY id DESC LIMIT 10` : [],
+    showPersonalDetails ? getProfileContact(actor, person) : undefined,
+    person ? getProfilePhotoVersion(person.id) : undefined,
   ]);
   const storeGroups = Array.from(new Map(people.filter((item) => !item.archived_at)
     .map((item) => [item.store_id?.toString() ?? 'field', item.store ?? 'Field based'])).entries())
@@ -100,11 +106,20 @@ export default async function HrPage({ searchParams }: {
         {searchParams.error === '1' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">The change could not be saved. Check the fields and reload if another person edited this record.</p>}
         {searchParams.saved === '1' && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Changes saved.</p>}
         <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-8 text-white sm:px-9">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{person?.name ?? (actor.isDirector ? 'People Overview' : overview ? 'My Team' : 'My Profile')}</h1>
-          <p className="mt-2 text-sm text-violet-100 sm:text-base">
-            {person ? [person.title, person.store ?? 'Field based', person.archived_at ? 'Archived' : ''].filter(Boolean).join(' · ')
-              : overview ? 'Employee records, reviews, training and upcoming deadlines' : 'Your training, reviews, documents and goals'}
-          </p>
+          <div className="flex items-center gap-4">
+            {person && photoVersion && <img src={`/api/hr/photos/${person.id}?v=${encodeURIComponent(photoVersion)}`} alt="" width={80} height={80}
+              className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-white/40 sm:h-20 sm:w-20" />}
+            <div className="min-w-0">
+              <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{person?.name ?? (actor.isDirector ? 'People Overview' : overview ? 'My Team' : 'My Profile')}</h1>
+              <p className="mt-2 text-sm text-violet-100 sm:text-base">
+                {person ? [person.title, person.store ?? 'Field based', person.archived_at ? 'Archived' : ''].filter(Boolean).join(' · ')
+                  : overview ? 'Employee records, reviews, training and upcoming deadlines' : 'Your training, reviews, documents and goals'}
+              </p>
+              {person && person.secondary_stores.length > 0 && <p className="mt-1 text-sm text-violet-100">
+                Secondary locations · {person.secondary_stores.join(', ')}
+              </p>}
+            </div>
+          </div>
         </section>
 
         {!person && personId ? <p className="hr-panel">This employee profile is unavailable.</p> : null}
@@ -173,6 +188,8 @@ export default async function HrPage({ searchParams }: {
         </>}
 
         {person && <>
+          {showPersonalDetails && <ProfileDetailsPanel id={person.id} contact={contact} hasPhoto={Boolean(photoVersion)}
+            archived={Boolean(person.archived_at)} status={typeof searchParams.profile === 'string' ? searchParams.profile : undefined} />}
           {showSetup && <section className="hr-panel"><details><summary className="cursor-pointer font-semibold text-violet-800">Manage profile and access</summary>
             <ProfileForm person={person} users={users as AccountOption[]} stores={stores as StoreOption[]} />
             <StoreLeadForm person={person} stores={stores as StoreOption[]} assigned={assigned as Array<{ store_id: number }>} />

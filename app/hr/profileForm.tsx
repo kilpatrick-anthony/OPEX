@@ -2,7 +2,7 @@ import type { HrPerson } from '@/lib/hrDb';
 import { saveProfile, setLeadStore } from './actions';
 
 export type AccountOption = { id: number; email: string };
-export type StoreOption = { id: number; name: string };
+export type StoreOption = { id: number; name: string; isactive: boolean };
 
 export function ProfileForm({ person, users, stores, directory = false }: {
   person?: HrPerson; users: AccountOption[]; stores: StoreOption[]; directory?: boolean;
@@ -17,6 +17,19 @@ export function ProfileForm({ person, users, stores, directory = false }: {
         <option value="">Field based / no home store</option>
         {stores.map((store) => <option value={store.id} key={store.id}>{store.name}</option>)}
       </select></label>
+      <fieldset className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-3 pb-3">
+        <legend className="px-1 text-sm font-medium text-slate-700">Secondary locations</legend>
+        <input type="hidden" name="edit_secondary_locations" value="yes" />
+        <p className="mb-2 text-xs text-slate-600">Choose any other stores where this employee works. HR access and store reports use the home location.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {stores.filter((store) => store.isactive || person?.secondary_store_ids.includes(store.id)).map((store) =>
+            <label key={store.id} className="hr-check">
+              <input name="secondary_store" type="checkbox" value={store.id} defaultChecked={person?.secondary_store_ids.includes(store.id)} />
+              {store.name}{!store.isactive && ' (archived)'}
+            </label>
+          )}
+        </div>
+      </fieldset>
       <label>Personal login<select name="user" defaultValue={person?.user_id ?? ''}>
         <option value="">No login linked</option>
         {users.map((user) => <option value={user.id} key={user.id}>{user.email}</option>)}

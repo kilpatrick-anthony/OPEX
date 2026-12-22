@@ -16,6 +16,7 @@ type DirectoryPerson = HrPerson & { email: string | null; role: string | null; p
 
 const errors: Record<string, string> = {
   fields: 'Check the name, location and login email.',
+  locations: 'Choose active stores or keep a secondary location already on the profile.',
   login: 'Choose an existing personal login that can be linked to this profile.',
   duplicate: 'That email or login is already in use. Choose an unlinked login or a different email.',
   access: 'HR access could not be changed for that account.',
@@ -61,16 +62,18 @@ export default async function PeoplePage({ searchParams }: {
   const [people, stores, eligible, assigned, grants] = await Promise.all([
     reviewing ? [] : sql`
       SELECT p.*, u.email, u.role, u.portalaccess, u.isactive AS login_active, s.name AS store,
+        ARRAY(SELECT extra.name FROM stores extra WHERE extra.id = ANY(p.secondary_store_ids) ORDER BY extra.name) AS secondary_stores,
         ARRAY(SELECT lstore.name FROM hr_store_leads l JOIN stores lstore ON lstore.id = l.store_id AND lstore.isactive
           WHERE l.user_id = p.user_id ORDER BY lstore.name) AS lead_stores
       FROM hr_people p LEFT JOIN users u ON u.id = p.user_id LEFT JOIN stores s ON s.id = p.store_id
       WHERE (${searchParams.archived === '1'} OR p.archived_at IS NULL)
-        AND (${!location} OR COALESCE(p.store_id::text, 'field') = ${location})
+        AND (${!location} OR COALESCE(p.store_id::text, 'field') = ${location}
+          OR ${location} = ANY(p.secondary_store_ids::text[]))
         AND (${!query} OR strpos(lower(concat_ws(' ', p.name, p.title, u.email)), lower(${query})) > 0)
       ORDER BY p.name, p.id
     `,
-    sql`SELECT id, name FROM stores WHERE isactive OR id = ${person?.store_id ?? null}
-      OR EXISTS (SELECT 1 FROM hr_people WHERE store_id = stores.id) ORDER BY name`,
+    sql`SELECT id, name, isactive FROM stores WHERE isactive
+      OR EXISTS (SELECT 1 FROM hr_people WHERE store_id = stores.id OR stores.id = ANY(secondary_store_ids)) ORDER BY name`,
     reviewing ? [] : sql`SELECT u.id, u.email FROM users u WHERE u.role <> 'manager' AND (u.isactive OR u.id = ${person?.user_id ?? null})
       AND NOT EXISTS (SELECT 1 FROM hr_people p WHERE p.user_id = u.id AND p.id IS DISTINCT FROM ${person?.id ?? null}::integer)
       ORDER BY u.email`,
@@ -139,6 +142,7 @@ export default async function PeoplePage({ searchParams }: {
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div><Link className="hr-link" href={`/admin/people?edit=${row.id}`}>{row.name}</Link>
                   <p className="text-sm text-slate-600">{[row.title, row.store ?? 'Field based', row.email].filter(Boolean).join(' · ')}</p>
+                  {row.secondary_stores.length > 0 && <p className="text-xs text-slate-600">Secondary locations · {row.secondary_stores.join(', ')}</p>}
                 </div>
                 <span className="rounded-full bg-violet-50 px-3 py-1 text-sm font-medium text-violet-950">{accessLabel(row)}</span>
               </li>)}</ul>
