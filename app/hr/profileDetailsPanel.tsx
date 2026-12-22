@@ -1,12 +1,13 @@
 import type { ProfileContact } from '@/lib/hrProfileDetails';
 import { saveProfileContact, saveProfilePhoto } from './profileDetailsActions';
+import { ProfilePhotoUpload } from './profilePhotoUpload';
 
 const messages: Record<string, string> = {
   'contact-saved': 'Personal details saved.',
   'contact-error': 'The details could not be saved. Check the email address and field lengths.',
   'photo-saved': 'Profile photo saved.',
   'photo-removed': 'Profile photo removed.',
-  'photo-error': 'The photo could not be saved. Choose a JPG, PNG or WebP under 2 MB.',
+  'photo-error': 'The photo could not be saved. Choose a JPG, PNG or WebP up to 10 MB.',
 };
 
 function ProfileMessage({ status }: { status?: string }) {
@@ -56,14 +57,7 @@ export function ProfileDetailsPanel({ id, contact, hasPhoto, archived, status }:
         <ProfileMessage status={status?.startsWith('photo-') ? status : undefined} />
         {archived ? <p className="mt-3 text-sm text-slate-600">{hasPhoto ? 'Photo shown above.' : 'No photo uploaded.'}</p> : (
           <>
-            <form action={saveProfilePhoto} className="hr-form !grid-cols-1">
-              <input type="hidden" name="person" value={id} />
-              <label>Choose a photo
-                <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required />
-                <span className="text-xs font-normal text-slate-600">JPG, PNG or WebP, up to 2 MB.</span>
-              </label>
-              <div><button className="hr-button">{hasPhoto ? 'Replace photo' : 'Upload photo'}</button></div>
-            </form>
+            <ProfilePhotoUpload id={id} hasPhoto={hasPhoto} />
             {hasPhoto && <form action={saveProfilePhoto} className="mt-3">
               <input type="hidden" name="person" value={id} />
               <button name="intent" value="remove" className="hr-link text-sm">Remove photo</button>

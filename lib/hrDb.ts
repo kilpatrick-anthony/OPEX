@@ -34,6 +34,7 @@ export async function hrDatabase() {
       person_id integer PRIMARY KEY REFERENCES hr_people(id) ON DELETE CASCADE,
       contents bytea NOT NULL
     )`,
+    sql`ALTER TABLE hr_profile_photos ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT clock_timestamp()`,
     sql`CREATE TABLE IF NOT EXISTS hr_store_leads (
       user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       store_id integer NOT NULL REFERENCES stores(id) ON DELETE CASCADE,

@@ -5,9 +5,9 @@ import sharp from 'sharp';
 import { getHrActor, getHrPerson } from '@/lib/hrAccess';
 import { hrDatabase } from '@/lib/hrDb';
 import { canViewProfileContact } from '@/lib/hrProfileDetails';
+import { profilePhotoRequestBytes } from './prepareProfilePhoto';
 
 const field = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
-const photoLimit = 2_000_000;
 const photoFormats = new Set(['jpeg', 'png', 'webp']);
 
 function matchesRasterSignature(bytes: Buffer) {
@@ -73,7 +73,7 @@ export async function saveProfilePhoto(form: FormData) {
     return profileResult(id, 'profile-photo', result.length ? 'photo-removed' : 'photo-error');
   }
   const file = form.get('photo');
-  if (!(file instanceof File) || !file.size || file.size > photoLimit) return profileResult(id, 'profile-photo', 'photo-error');
+  if (!(file instanceof File) || !file.size || file.size > profilePhotoRequestBytes) return profileResult(id, 'profile-photo', 'photo-error');
 
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!matchesRasterSignature(bytes)) return profileResult(id, 'profile-photo', 'photo-error');
@@ -98,7 +98,7 @@ export async function saveProfilePhoto(form: FormData) {
       INSERT INTO hr_profile_photos (person_id, contents)
       SELECT id, decode(${contents}, 'base64')
       FROM hr_people WHERE id = ${id} AND archived_at IS NULL AND (${actor.isAdmin} OR user_id = ${actor.id})
-      ON CONFLICT (person_id) DO UPDATE SET contents = excluded.contents RETURNING person_id
+      ON CONFLICT (person_id) DO UPDATE SET contents = excluded.contents, updated_at = clock_timestamp() RETURNING person_id
     )
     INSERT INTO hr_events (person_id, actor, event)
     SELECT person_id, ${actor.id}, 'Profile photo updated' FROM changed RETURNING person_id

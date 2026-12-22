@@ -26,8 +26,8 @@ export async function getProfileContact(actor: HrActor, person: HrPerson) {
   return contact;
 }
 
-export async function hasProfilePhoto(personId: number) {
+export async function getProfilePhotoVersion(personId: number) {
   const sql = await hrDatabase();
-  const [row] = await sql`SELECT 1 FROM hr_profile_photos WHERE person_id = ${personId}`;
-  return Boolean(row);
+  const [row] = await sql`SELECT updated_at::text AS version FROM hr_profile_photos WHERE person_id = ${personId}`;
+  return row?.version as string | undefined;
 }
