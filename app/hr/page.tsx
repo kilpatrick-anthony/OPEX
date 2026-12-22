@@ -98,11 +98,13 @@ export default async function HrPage({ searchParams }: {
         </div>
       </header>
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
-        {overview && <nav aria-label="HR" className="flex flex-wrap gap-5 text-sm">
-          <Link className="hr-link" href="/hr">{actor.isDirector ? 'People Overview' : 'My Team'}</Link>
+        <nav aria-label="HR" className="flex flex-wrap gap-5 text-sm">
+          <Link className="hr-link" href="/staff/my-week">My Week</Link>
+          <Link className="hr-link" href="/hr/skills">Skills matrix</Link>
+          {overview && <Link className="hr-link" href="/hr">{actor.isDirector ? 'People Overview' : 'My Team'}</Link>}
           {actor.personId && <Link className="hr-link" href={`/hr?person=${actor.personId}`}>My Profile</Link>}
           {actor.isAdmin && <Link className="hr-link" href="/admin/people">People &amp; Access</Link>}
-        </nav>}
+        </nav>
         {searchParams.error === '1' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">The change could not be saved. Check the fields and reload if another person edited this record.</p>}
         {searchParams.saved === '1' && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Changes saved.</p>}
         <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-8 text-white sm:px-9">

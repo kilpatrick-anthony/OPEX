@@ -147,3 +147,27 @@ The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
   `https://internal.oakberry.ie/berrygoodideas`. Test the internal public route
   and decide whether to retain public submissions before redirecting the existing
   public website page. Leave the existing page in service until cutover is approved.
+
+## People development and culture surveys
+
+- Staff open **My Week** from the platform chooser. It groups assigned shift tasks,
+  visible HR items, store notices and open culture surveys.
+- HR leads assign the five-shift journey from **Skills matrix**. Transferable skills
+  follow the employee. Store induction, opening and closing, and lead handover
+  are signed off per location. Secondary-store visibility in the matrix does not
+  add access to the employee's private HR records.
+- Directors and Super Admins can publish and archive targeted notices, see named
+  acknowledgements, and maintain versioned, searchable handbook articles. A lead
+  with access to an OAKER finding can create coaching from its action dialog.
+- Directors and Super Admins create and publish culture surveys. Dates use the
+  Ireland calendar and the last day is inclusive. Questions are locked when
+  published. The staff page accepts one submission per active personal account.
+- The culture response table has no account, store, or response-time column.
+  A separate participation table prevents repeat votes. The web and database
+  infrastructure can still log connection or processing details. Review logging
+  and the staff notice before collecting live responses.
+- After close, reports require five responses and suppress ratings or written
+  prompts with fewer than five relevant answers. The report shows theme scores,
+  rating distributions, priority votes, written responses, findings and actions.
+  **Print or save PDF** includes the aggregate results, curated findings and action
+  plan and excludes raw comments and editing controls.

@@ -1,0 +1,28 @@
+@media print {
+  body:has(.culture-report) {
+    background: white;
+    color: #141221;
+    font-size: 11pt;
+  }
+  body:has(.culture-report) header,
+  .culture-report .report-controls {
+    display: none !important;
+  }
+  .culture-report .hr-panel {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .culture-report .print-block {
+    break-inside: avoid;
+  }
+  .culture-report .report-section {
+    break-before: page;
+  }
+  .culture-report .report-accent {
+    print-color-adjust: exact;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}

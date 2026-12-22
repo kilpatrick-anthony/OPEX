@@ -114,6 +114,7 @@ export default function PortalPage() {
         </div>
 
         <nav className="mt-6 flex flex-wrap justify-center gap-3" aria-label="Staff submissions">
+          <Link className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-950 hover:bg-violet-50" href="/staff/my-week">My Week</Link>
           <Link className="rounded-xl border border-white/35 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" href="/staff/feedback">Anonymous Staff Feedback</Link>
           <Link className="rounded-xl border border-white/35 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10" href="/staff/ideas">Berry Good Ideas</Link>
         </nav>
