@@ -86,7 +86,9 @@ export const authOptions = {
           token.role = existing.role;
           token.title = existing.title ?? null;
           token.storeId = resolvedStoreId;
-          token.portalAccess = existing.portalAccess;
+          token.portalAccess = existing.role === 'manager'
+            ? existing.portalAccess.filter((portal) => portal !== 'hr')
+            : existing.portalAccess;
           token.canManageOakerQuestions = Boolean(existing.canManageOakerQuestions);
         }
       }

@@ -6,6 +6,7 @@ import { OPEX_SESSION_VERSION } from '@/lib/sessionVersion';
 const OPEX_PREFIXES = ['/dashboard', '/requests', '/approval', '/reports', '/audit'];
 
 function requiredPortalForPath(pathname: string): PortalKey | null {
+  if (['/hr', '/api/hr'].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) return 'hr';
   if (pathname === '/api/oaker' || pathname.startsWith('/api/oaker/')) return 'oaker';
   if (
     pathname === '/api/dashboard' ||
@@ -55,7 +56,7 @@ export async function middleware(request: NextRequest) {
   if (token.role === 'super_admin') return NextResponse.next();
 
   const portalAccess = normalizePortalAccess(token.portalAccess ?? DEFAULT_PORTAL_ACCESS);
-  if (portalAccess.includes(requiredPortal)) return NextResponse.next();
+  if (portalAccess.includes(requiredPortal) && !(requiredPortal === 'hr' && token.role === 'manager')) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -74,6 +75,8 @@ export const config = {
     '/reports/:path*',
     '/audit/:path*',
     '/oaker/:path*',
+    '/hr/:path*',
+    '/api/hr/:path*',
     '/api/dashboard',
     '/api/audit',
     '/api/requests/:path*',

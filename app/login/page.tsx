@@ -5,6 +5,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn, signOut, useSession } from 'next-auth/react';
 
+function afterLogin() {
+  const destination = new URLSearchParams(window.location.search).get('next');
+  switch (destination) {
+    case 'feedback': return '/staff/feedback';
+    case 'feedbackInbox': return '/staff/feedback/inbox';
+    case 'ideas': return '/staff/ideas';
+    case 'ideasInbox': return '/staff/ideas/inbox';
+    default: return '/portal';
+  }
+}
+
 export default function LoginPage() {
   const { status } = useSession();
   const router = useRouter();
@@ -21,7 +32,7 @@ export default function LoginPage() {
       !forceLogoutPending &&
       !new URLSearchParams(window.location.search).has('forceLogout')
     ) {
-      router.replace('/portal');
+      router.replace(afterLogin());
     }
   }, [status, router, forceLogoutPending]);
 
@@ -52,7 +63,7 @@ export default function LoginPage() {
       email,
       password,
       redirect: false,
-      callbackUrl: '/portal',
+      callbackUrl: afterLogin(),
     });
 
     setSubmitting(false);
@@ -62,7 +73,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push('/portal');
+    router.push(afterLogin());
   }
 
   return (

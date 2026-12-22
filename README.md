@@ -94,3 +94,56 @@ After `npm run db:seed`, use `/login` and sign in with:
 - Google users are restricted by `GOOGLE_ALLOWED_DOMAIN`.
 - If a Google user does not exist yet, the app auto-creates them as an employee.
 - New requests are created with `pending` status.
+
+## HR pilot
+
+The HR tile opens `/hr`. Existing portal permissions control entry. Give the
+`HR` permission to named pilot accounts through Admin. A named Super Admin can
+open HR by default. HR requires the same production authentication secret as
+NextAuth, with at least 32 characters.
+
+In HR, a Super Admin creates employee profiles, optionally adds the core
+onboarding checklist, and links each profile to its individual login. Leave
+the login unlinked for employees who do not need access yet. Shared store
+accounts must not be linked. Give Store Lead access to each approved location
+from the lead's profile. Store Lead access is explicit and supports multiple
+locations. Directors with HR access can view company-wide records, so agree
+which locations and employing entities belong in the pilot before adding data.
+
+HR tables are created on first use in the configured Postgres database. First
+verify roles, archived profiles, and file downloads against an isolated staging
+database using synthetic people. Store Leads can see team records by location.
+Directors and Super Admins manage the work-permission records and PDF files.
+A PDF can be downloaded by its employee when the record and PDF were both
+shared with them. Uploaded PDFs are limited to 2 MB, delivered as downloads,
+and stored in the database with the employee record.
+
+The Vercel scheduler checks the digest endpoint daily. It sends a weekly
+checklist on Mondays and sends work-permission or probation reminders at 14 and
+7 days before the deadline, on the due date and the next day. Set
+`HR_REMINDER_EMAILS=true` when the pilot's recipients have been verified.
+The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
+
+## People & Access and staff submissions
+
+- Use **Admin → People & Access** to add and link profiles, create HR-only personal
+  logins, and assign Store Leads. Newly created employees use **Forgot password**
+  to set their own password. Use **Review HR grants** to audit current entitlements
+  and remove legacy grants on shared store logins. Shared store logins are blocked
+  from HR even if a legacy grant still exists.
+- **Anonymous Staff Feedback** and **Berry Good Ideas** are linked from the
+  signed-in platform chooser. They work independently of HR permission.
+  Feedback records contain the message, a random reference, the Dublin calendar
+  date and review state. They contain no submitter user, store, IP or email fields.
+  Keep feedback bodies out of logging, analytics and session replay. Confirm
+  hosting log controls and the notice shown on the form before launch.
+- Set `STAFF_FEEDBACK_EMAILS=true` to enable the daily director email.
+  It links to the restricted feedback inbox and omits the message and submitter
+  information. The worker uses the existing cron secret, SMTP and portal URL.
+  Pending deliveries are retried. Test with named pilot recipients before
+  enabling live delivery.
+- Staff ideas and public ideas share a separate director queue. Public intake is
+  opt-in with `BERRY_GOOD_IDEAS_PUBLIC=true` at
+  `https://internal.oakberry.ie/berrygoodideas`. Test the internal public route
+  and decide whether to retain public submissions before redirecting the existing
+  public website page. Leave the existing page in service until cutover is approved.

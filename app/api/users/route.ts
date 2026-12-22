@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/authOptions';
-import { getFieldTeamUsers, updateUserBudget, updateUserOfficialOakerChecker, updateUserOakerQuestionAccess, updateUserPortalAccess, updateUserProfile, updateUserPassword, createUser, deleteUser } from '@/lib/db';
+import { getUserById, getFieldTeamUsers, updateUserBudget, updateUserOfficialOakerChecker, updateUserOakerQuestionAccess, updateUserPortalAccess, updateUserProfile, updateUserPassword, createUser, deleteUser } from '@/lib/db';
 import { hashPassword } from '@/lib/password';
 import { sendWelcomeEmail } from '@/lib/email';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, serializePortalAccess } from '@/lib/portalAccess';
@@ -42,6 +42,10 @@ export async function PATCH(request: Request) {
     const portalAccess = normalizePortalAccess(body.portalAccess);
     if (portalAccess.length === 0) {
       return NextResponse.json({ error: 'Select at least one portal area.' }, { status: 400 });
+    }
+    const user = await getUserById(userId);
+    if (user?.role === 'manager' && portalAccess.includes('hr') && !user.portalAccess.includes('hr')) {
+      return NextResponse.json({ error: 'HR is available only through personal logins.' }, { status: 400 });
     }
     await updateUserPortalAccess(userId, portalAccess);
   }
