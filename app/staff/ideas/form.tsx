@@ -1,0 +1,29 @@
+import { randomUUID } from 'node:crypto';
+import Link from 'next/link';
+import { submitPublicIdea, submitStaffIdea } from '@/app/staff/actions';
+import { StaffInputShell, SubmitMessage } from '@/app/staff/shell';
+
+export function IdeasForm({ sent, error, publicForm = false, canReview = false }: {
+  sent?: string; error?: string; publicForm?: boolean; canReview?: boolean;
+}) {
+  return (
+    <StaffInputShell title="Berry Good Ideas" description="Share an idea to improve OAKBERRY Ireland." publicForm={publicForm}>
+      <SubmitMessage sent={sent} error={error} />
+      {sent !== '1' ? <section className="hr-panel">
+        <form action={publicForm ? submitPublicIdea : submitStaffIdea} className="hr-form mt-0">
+          <input type="hidden" name="submission" value={randomUUID()} />
+          {publicForm && <div className="hidden" aria-hidden="true"><label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label></div>}
+          <label className="sm:col-span-2">Idea title<input name="title" minLength={3} maxLength={100} required /></label>
+          <label className="sm:col-span-2">What would you change?<textarea name="idea" rows={5} minLength={10} maxLength={4000} required /></label>
+          <label className="sm:col-span-2">How would it help?<textarea name="benefit" rows={3} minLength={3} maxLength={1000} required /></label>
+          <label className="sm:col-span-2">Email for follow-up (optional)<input type="email" name="contact" autoComplete="email" maxLength={254} /></label>
+          <div><button className="hr-button">Submit idea</button></div>
+        </form>
+      </section> : <Link className="hr-link" href={publicForm ? '/berrygoodideas' : '/staff/ideas'}>Share another idea</Link>}
+      {!publicForm && <nav className="flex flex-wrap gap-5 text-sm" aria-label="Staff submissions">
+        <Link className="hr-link" href="/staff/feedback">Send anonymous staff feedback</Link>
+        {canReview && <Link className="hr-link" href="/staff/ideas/inbox">Director ideas inbox</Link>}
+      </nav>}
+    </StaffInputShell>
+  );
+}

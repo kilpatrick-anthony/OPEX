@@ -1,7 +1,7 @@
 import { photoId } from '@/lib/oakerPhotos';
 import { neon } from '@neondatabase/serverless';
 import { OAKER_ANSWERS, OAKER_QUESTIONS, calculateOakerRating, type OakerAnswer, type OakerMode, type OakerQuestion, type OakerQuestionStats, type OakerRating } from '@/lib/oaker';
-import { DEFAULT_PORTAL_ACCESS, serializePortalAccess, type PortalKey } from '@/lib/portalAccess';
+import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, serializePortalAccess, type PortalKey } from '@/lib/portalAccess';
 
 function makeSql() {
   const connectionString = process.env.DATABASE_URL;
@@ -343,8 +343,7 @@ export async function updateUserProfile(userId: number, data: { name: string; em
 }
 
 function normalizeUserPortalAccess(value: unknown): PortalKey[] {
-  const serialized = serializePortalAccess(value ?? DEFAULT_PORTAL_ACCESS);
-  return serialized.split(',') as PortalKey[];
+  return normalizePortalAccess(value ?? DEFAULT_PORTAL_ACCESS);
 }
 
 export async function createUser(data: { name: string; email: string; password: string; role: 'employee' | 'field_team' | 'manager' | 'director' | 'super_admin'; title?: string | null; storeId: number | null; portalAccess?: PortalKey[] }) {
@@ -590,6 +589,8 @@ export async function getFieldTeamUsers() {
     SELECT id, name, email, role, title, budget, portalaccess as "portalAccess", canmanageoakerquestions as "canManageOakerQuestions", isofficialoakerchecker as "isOfficialOakerChecker"
     FROM users
     WHERE role IN ('director', 'employee', 'field_team') AND isactive = true
+      AND (role <> 'employee' OR regexp_split_to_array(lower(trim(COALESCE(portalaccess, 'opex,oaker'))), '[[:space:]]*,[[:space:]]*')
+        && ARRAY['opex','oaker'])
     ORDER BY
       CASE WHEN role = 'director' THEN 0 ELSE 1 END,
       name

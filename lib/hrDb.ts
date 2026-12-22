@@ -54,6 +54,13 @@ export async function hrDatabase() {
       event text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     )`,
+    sql`CREATE TABLE IF NOT EXISTS hr_portal_access_events (
+      id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      user_id integer NOT NULL,
+      actor_id integer NOT NULL,
+      granted boolean NOT NULL,
+      changed_at timestamptz NOT NULL DEFAULT now()
+    )`,
     sql`CREATE TABLE IF NOT EXISTS hr_digest_deliveries (
       digest_date date NOT NULL,
       user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -1,5 +1,7 @@
 'use server';
 
+import { randomBytes } from 'node:crypto';
+import { hashPassword } from '@/lib/password';
 import { redirect } from 'next/navigation';
 import { getHrActor, getHrPerson, manages } from '@/lib/hrAccess';
 import { hrDatabase } from '@/lib/hrDb';
@@ -30,46 +32,64 @@ export async function saveProfile(form: FormData) {
   const user = positive(value(form, 'user'));
   const store = positive(value(form, 'store'));
   const start = date(value(form, 'start'));
-  if (!name || name.length > 120 || title.length > 100 || start === undefined) return fail(id ?? undefined);
-  const sql = await hrDatabase();
-  if (user && !(await sql`SELECT 1 FROM users WHERE id = ${user} AND (isactive OR id = (SELECT user_id FROM hr_people WHERE id = ${id}))`).length) return fail(id ?? undefined);
-  if (store && !(await sql`SELECT 1 FROM stores WHERE id = ${store} AND (isactive OR id = (SELECT store_id FROM hr_people WHERE id = ${id}))`).length) return fail(id ?? undefined);
-  if (user && (await sql`SELECT 1 FROM hr_people WHERE user_id = ${user} AND id IS DISTINCT FROM ${id}::integer`).length) return fail(id ?? undefined);
+  const email = value(form, 'create_email').toLowerCase();
+  const archived = form.get('archived') === 'on';
+  const adminDirectory = form.get('directory') === 'yes';
+  const error = (reason: string): never => adminDirectory
+    ? redirect(`/admin/people?${id ? `edit=${id}&` : 'add=1&'}error=${reason}`)
+    : fail(id ?? undefined);
+  if (!name || name.length > 120 || title.length > 100 || start === undefined ||
+      (email && (user || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) return error('fields');
 
-  if (id) {
-    const archived = form.get('archived') === 'on';
-    const rows = await sql`
+  const sql = await hrDatabase();
+  if (user && !(await sql`SELECT 1 FROM users WHERE id = ${user} AND role <> 'manager'
+    AND (isactive OR id = (SELECT user_id FROM hr_people WHERE id = ${id}))`).length) return error('login');
+  if (store && !(await sql`SELECT 1 FROM stores WHERE id = ${store} AND (isactive OR id = (SELECT store_id FROM hr_people WHERE id = ${id}))`).length) return error('fields');
+  const password = email ? await hashPassword(randomBytes(32).toString('base64url')) : null;
+  const checklist = !id && form.get('checklist') === 'on' ? coreChecklist : [];
+  let saved: number;
+  try {
+    const [result] = await sql`
       WITH prior AS (
-        SELECT user_id FROM hr_people WHERE id = ${id} FOR UPDATE
+        SELECT id, user_id FROM hr_people WHERE id = ${id} FOR UPDATE
+      ), new_login AS (
+        INSERT INTO users (name, email, password, role, title, storeid, portalaccess, isactive)
+        SELECT ${name}, ${email}, ${password}, 'employee', ${title}, ${store}, 'hr', true
+        WHERE ${email} <> '' AND (${id}::integer IS NULL OR EXISTS (SELECT 1 FROM prior))
+        RETURNING id
+      ), selected_login AS (
+        SELECT COALESCE((SELECT id FROM new_login), ${user}::integer) AS id
+      ), updated AS (
+        UPDATE hr_people p SET name = ${name}, title = ${title}, user_id = selected_login.id, store_id = ${store}, start_date = ${start},
+          archived_at = CASE WHEN ${archived} THEN COALESCE(p.archived_at, now()) END
+        FROM prior, selected_login WHERE p.id = prior.id RETURNING p.id
+      ), inserted AS (
+        INSERT INTO hr_people (name, title, user_id, store_id, start_date)
+        SELECT ${name}, ${title}, id, ${store}, ${start} FROM selected_login WHERE ${id}::integer IS NULL
+        RETURNING id
       ), changed AS (
-        UPDATE hr_people SET name = ${name}, title = ${title}, user_id = ${user}, store_id = ${store}, start_date = ${start},
-          archived_at = CASE WHEN ${archived} THEN COALESCE(archived_at, now()) ELSE NULL END
-        WHERE id = ${id} RETURNING id
+        SELECT id FROM updated UNION ALL SELECT id FROM inserted
       ), remove_old_lead_scope AS (
         DELETE FROM hr_store_leads
         WHERE user_id = (SELECT user_id FROM prior)
-          AND user_id IS DISTINCT FROM ${user}::integer AND EXISTS(SELECT 1 FROM changed)
+          AND user_id IS DISTINCT FROM (SELECT id FROM selected_login) AND EXISTS (SELECT 1 FROM changed)
+      ), seeded AS (
+        INSERT INTO hr_records (person_id, kind, title, status)
+        SELECT changed.id, item.value->>0, item.value->>1, 'open' FROM changed
+        CROSS JOIN LATERAL jsonb_array_elements(${JSON.stringify(checklist)}::jsonb) item(value)
       )
       INSERT INTO hr_events (person_id, actor, event)
-        SELECT id, ${actor.id}, 'Profile updated' FROM changed RETURNING person_id
+        SELECT id, ${actor.id}, ${id ? 'Profile updated' : 'Profile created'} FROM changed RETURNING person_id
     `;
-    return rows.length ? show(id) : fail();
+    saved = Number(result?.person_id);
+  } catch (problem) {
+    if ((problem as { code?: string }).code === '23505') return error('duplicate');
+    throw problem;
   }
 
-  const checklist = form.get('checklist') === 'on' ? coreChecklist : [];
-  const [created] = await sql`
-    WITH person AS (
-      INSERT INTO hr_people (name, title, user_id, store_id, start_date) VALUES (${name}, ${title}, ${user}, ${store}, ${start})
-      RETURNING id
-    ), seeded AS (
-      INSERT INTO hr_records (person_id, kind, title, status)
-      SELECT person.id, item.value->>0, item.value->>1, 'open' FROM person
-      CROSS JOIN LATERAL jsonb_array_elements(${JSON.stringify(checklist)}::jsonb) item(value)
-    )
-    INSERT INTO hr_events (person_id, actor, event)
-      SELECT id, ${actor.id}, 'Profile created' FROM person RETURNING person_id
-  `;
-  return show(Number(created.person_id));
+  if (!saved) return error('fields');
+  if (adminDirectory) redirect(`/admin/people?edit=${saved}&saved=${email ? 'login' : '1'}`);
+  return show(saved);
 }
 
 export async function setLeadStore(form: FormData) {
@@ -80,14 +100,19 @@ export async function setLeadStore(form: FormData) {
   const person = await getHrPerson(actor, id);
   if (!person?.user_id || person.archived_at) return fail(id);
   const sql = await hrDatabase();
-  if (!(await sql`SELECT 1 FROM stores WHERE id = ${store} AND isactive`).length) return fail(id);
-  if (form.get('intent') === 'remove') {
+  const remove = form.get('intent') === 'remove';
+  if (!remove && !(await sql`
+    SELECT 1 FROM stores s, users u WHERE s.id = ${store} AND s.isactive
+      AND u.id = ${person.user_id} AND u.isactive AND u.role <> 'manager'
+  `).length) return fail(id);
+  if (remove) {
     await sql`WITH changed AS (DELETE FROM hr_store_leads WHERE user_id = ${person.user_id} AND store_id = ${store} RETURNING store_id)
       INSERT INTO hr_events (person_id, actor, event) SELECT ${id}, ${actor.id}, 'Store lead access removed' FROM changed`;
   } else {
     await sql`WITH changed AS (INSERT INTO hr_store_leads (user_id, store_id) VALUES (${person.user_id}, ${store}) ON CONFLICT DO NOTHING RETURNING store_id)
       INSERT INTO hr_events (person_id, actor, event) SELECT ${id}, ${actor.id}, 'Store lead access granted' FROM changed`;
   }
+  if (form.get('directory') === 'yes') redirect(`/admin/people?edit=${id}&saved=1`);
   return show(id);
 }
 

@@ -1,19 +1,12 @@
 import 'server-only';
 
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/authOptions';
-import { getUserByEmail } from '@/lib/db';
+import { getInternalUser } from '@/lib/internalUser';
 import { hrDatabase, type HrPerson, type HrRecord } from '@/lib/hrDb';
 import { userCanAccessPortal } from '@/lib/portalAccess';
 
 export async function getHrActor() {
-  const secret = process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET;
-  if (!secret || secret.length < 32 || secret === 'temporary-auth-secret-change-me-in-vercel') return null;
-
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.email) return null;
-  const user = await getUserByEmail(session.user.email.toLowerCase());
-  if (!user?.isActive || (user.role !== 'super_admin' && !userCanAccessPortal(user.portalAccess, 'hr'))) return null;
+  const user = await getInternalUser();
+  if (!user || user.role === 'manager' || (user.role !== 'super_admin' && !userCanAccessPortal(user.portalAccess, 'hr'))) return null;
   const sql = await hrDatabase();
   const [identity] = await sql`SELECT id FROM hr_people WHERE user_id = ${user.id} AND archived_at IS NULL`;
   const leadStores = identity ? await sql`

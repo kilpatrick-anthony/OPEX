@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { Card } from '@/components/ui/card';
 import { formatCurrency, readJsonSafely } from '@/lib/utils';
@@ -30,6 +31,7 @@ type AccountEditor = {
 };
 
 export default function AdminPage() {
+  const [section, setSection] = useState<'stores' | 'field'>('stores');
   const [stores, setStores]       = useState<StoreRecord[]>([]);
   const [fieldUsers, setFieldUsers] = useState<FieldUser[]>([]);
   const [editingBudget, setEditingBudget] = useState<{ id: string; value: string } | null>(null);
@@ -478,14 +480,19 @@ export default function AdminPage() {
       <main className="container py-10">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-slate-900">Admin</h1>
-          <p className="mt-1 text-sm text-slate-500">Create stores, manage field users, and choose which portal areas each user can see.</p>
         </div>
+        <nav className="mb-5 flex flex-wrap gap-2 text-sm" aria-label="Admin sections">
+          <button type="button" aria-pressed={section === 'stores'} onClick={() => setSection('stores')}
+            className={section === 'stores' ? 'rounded-lg bg-violet-800 px-4 py-2 font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold'}>Stores</button>
+          <button type="button" aria-pressed={section === 'field'} onClick={() => setSection('field')}
+            className={section === 'field' ? 'rounded-lg bg-violet-800 px-4 py-2 font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold'}>Field Team</button>
+          <Link className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold" href="/admin/people">People &amp; Access</Link>
+        </nav>
 
-        {/* ── Budget Management ────────────────────────────────────────── */}
-        <div className="mb-10 grid gap-8 lg:grid-cols-2">
+        <div className="mb-10 max-w-4xl">
 
           {/* Store budgets */}
-          <Card className="overflow-hidden">
+          <Card className={section === 'stores' ? 'overflow-hidden' : 'hidden'}>
             <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
               <span className="rounded-full bg-sky-50 px-3 py-0.5 text-xs font-semibold text-sky-700">Stores</span>
               <span className="text-sm font-semibold text-slate-800">Monthly Budgets</span>
@@ -572,8 +579,8 @@ export default function AdminPage() {
                                 key={option.key}
                                 type="button"
                                 onClick={() => saveStorePortalAccess(store.id, store.managerUserId!, togglePortalAccess(access, option.key))}
-                                disabled={accessSavingId === store.managerUserId}
-                                title={option.description}
+                                disabled={accessSavingId === store.managerUserId || option.key === 'hr'}
+                                title={option.key === 'hr' ? 'Manage HR access for personal logins in People & Access' : option.description}
                                 className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                                   checked
                                     ? 'border-sky-200 bg-sky-50 text-sky-700'
@@ -582,7 +589,7 @@ export default function AdminPage() {
                               >
                                 <span>{option.label}</span>
                                 <span className={`text-[10px] uppercase tracking-wide ${checked ? 'text-sky-600' : 'text-slate-300'}`}>
-                                  {checked ? 'On' : 'Off'}
+                                  {option.key === 'hr' ? 'Personal accounts only' : checked ? 'On' : 'Off'}
                                 </span>
                               </button>
                             );
@@ -660,14 +667,14 @@ export default function AdminPage() {
           </Card>
 
           {/* Field team budgets */}
-          <Card className="overflow-hidden">
+          <Card className={section === 'field' ? 'overflow-hidden' : 'hidden'}>
             <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
               <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700">Field Team</span>
               <span className="text-sm font-semibold text-slate-800">Monthly Budgets</span>
               <span className="ml-auto text-xs text-slate-400">Budget and access</span>
               <button type="button" onClick={() => { setAddingUser(true); setAddError(''); }}
                 className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
-                + Add Person
+                + Add Field User
               </button>
             </div>
             <div className="divide-y divide-slate-50">

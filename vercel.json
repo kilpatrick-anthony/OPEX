@@ -3,6 +3,7 @@
   "crons": [
     { "path": "/api/reports/oaker-actions", "schedule": "0 8 * * *" },
     { "path": "/api/reports/hr-digest", "schedule": "15 8 * * *" },
+    { "path": "/api/reports/staff-feedback", "schedule": "30 8 * * *" },
     {
       "path": "/api/reports/weekly-payroll",
       "schedule": "0 9 * * 1"

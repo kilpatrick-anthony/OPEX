@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 import { getHrActor, getHrPerson, listHrPeople, listHrRecords, manages } from '@/lib/hrAccess';
-import { hrDatabase, type HrPerson, type HrRecord } from '@/lib/hrDb';
+import { hrDatabase, type HrRecord } from '@/lib/hrDb';
 import { daysUntil, dublinDate, isDue, recordKinds, recordStatuses, type RecordKind } from '@/lib/hrTypes';
-import { employeeUpdate, saveProfile, setLeadStore } from './actions';
+import { employeeUpdate } from './actions';
+import { ProfileForm, StoreLeadForm, type AccountOption, type StoreOption } from './profileForm';
 import RecordForm from './recordForm';
 import './hr.css';
 
@@ -27,30 +28,6 @@ function DateStatus({ record, today }: { record: HrRecord; today: string }) {
   return <span className={due && days <= 0 ? 'font-semibold text-red-700' : 'text-slate-600'}>
     {label} · <time dateTime={record.due_date}>{record.due_date.split('-').reverse().join('/')}</time>
   </span>;
-}
-
-function ProfileForm({ person, users, stores }: {
-  person?: HrPerson; users: Array<{ id: number; email: string }>; stores: Array<{ id: number; name: string }>;
-}) {
-  return (
-    <form action={saveProfile} className="hr-form">
-      <input type="hidden" name="person" value={person?.id ?? ''} />
-      <label>Name<input name="name" required maxLength={120} defaultValue={person?.name} /></label>
-      <label>Job title<input name="title" maxLength={100} defaultValue={person?.title} /></label>
-      <label>Home location<select name="store" defaultValue={person?.store_id ?? ''}>
-        <option value="">Field based / no home store</option>
-        {stores.map((store) => <option value={store.id} key={store.id}>{store.name}</option>)}
-      </select></label>
-      <label>Personal login<select name="user" defaultValue={person?.user_id ?? ''}>
-        <option value="">No login linked</option>
-        {users.map((user) => <option value={user.id} key={user.id}>{user.email}</option>)}
-      </select></label>
-      <label>Employment start<input type="date" name="start" defaultValue={person?.start_date ?? ''} /></label>
-      {person ? <label className="hr-check"><input type="checkbox" name="archived" defaultChecked={Boolean(person.archived_at)} /> Archive employee</label>
-        : <label className="hr-check"><input type="checkbox" name="checklist" defaultChecked /> Add core onboarding checklist</label>}
-      <div><button className="hr-button">{person ? 'Save employee' : 'Create employee'}</button></div>
-    </form>
-  );
 }
 
 function recordStats(records: HrRecord[], today: string) {
@@ -95,7 +72,9 @@ export default async function HrPage({ searchParams }: {
   const sql = await hrDatabase();
   const showSetup = actor.isAdmin && (!personId || !!person);
   const [users, stores, assigned, events] = await Promise.all([
-    showSetup ? sql`SELECT id, email FROM users WHERE isactive OR id = ${person?.user_id ?? null} ORDER BY email` : [],
+    showSetup ? sql`SELECT u.id, u.email FROM users u WHERE u.role <> 'manager' AND (u.isactive OR u.id = ${person?.user_id ?? null})
+      AND NOT EXISTS (SELECT 1 FROM hr_people p WHERE p.user_id = u.id AND p.id IS DISTINCT FROM ${person?.id ?? null}::integer)
+      ORDER BY u.email` : [],
     showSetup ? sql`SELECT id, name FROM stores WHERE isactive OR id = ${person?.store_id ?? null} ORDER BY name` : [],
     showSetup && person?.user_id ? sql`SELECT store_id FROM hr_store_leads WHERE user_id = ${person.user_id}` : [],
     person && actor.isDirector ? sql`SELECT event, created_at FROM hr_events WHERE person_id = ${person.id} ORDER BY id DESC LIMIT 10` : [],
@@ -116,6 +95,7 @@ export default async function HrPage({ searchParams }: {
         {overview && <nav aria-label="HR" className="flex flex-wrap gap-5 text-sm">
           <Link className="hr-link" href="/hr">{actor.isDirector ? 'People Overview' : 'My Team'}</Link>
           {actor.personId && <Link className="hr-link" href={`/hr?person=${actor.personId}`}>My Profile</Link>}
+          {actor.isAdmin && <Link className="hr-link" href="/admin/people">People &amp; Access</Link>}
         </nav>}
         {searchParams.error === '1' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">The change could not be saved. Check the fields and reload if another person edited this record.</p>}
         {searchParams.saved === '1' && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Changes saved.</p>}
@@ -187,25 +167,15 @@ export default async function HrPage({ searchParams }: {
               </Link></li>)}
             </ul>}
             {showSetup && <details className="mt-5"><summary className="cursor-pointer font-semibold text-violet-800">Add employee</summary>
-              <ProfileForm users={users as Array<{ id: number; email: string }>} stores={stores as Array<{ id: number; name: string }>} />
+              <ProfileForm users={users as AccountOption[]} stores={stores as StoreOption[]} />
             </details>}
           </section>
         </>}
 
         {person && <>
           {showSetup && <section className="hr-panel"><details><summary className="cursor-pointer font-semibold text-violet-800">Manage profile and access</summary>
-            <ProfileForm person={person} users={users as Array<{ id: number; email: string }>} stores={stores as Array<{ id: number; name: string }>} />
-            {person.user_id && !person.archived_at && <form action={setLeadStore} className="hr-form">
-              <input type="hidden" name="person" value={person.id} />
-              <label>Store Lead access
-                <select name="store" required defaultValue="">
-                  <option value="" disabled>Choose location</option>
-                  {stores.map((row) => <option key={row.id} value={row.id}>{row.name}{assigned.some((item) => item.store_id === row.id) ? ' · assigned' : ''}</option>)}
-                </select>
-              </label>
-              <div className="flex flex-wrap items-end gap-2"><button name="intent" value="grant" className="hr-button">Grant store access</button>
-                <button name="intent" value="remove" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold">Remove</button></div>
-            </form>}
+            <ProfileForm person={person} users={users as AccountOption[]} stores={stores as StoreOption[]} />
+            <StoreLeadForm person={person} stores={stores as StoreOption[]} assigned={assigned as Array<{ store_id: number }>} />
           </details></section>}
           {canEdit && <section className="hr-panel"><details><summary className="cursor-pointer font-semibold text-violet-800">Add training, review, action or file</summary>
             <RecordForm person={person.id} director={actor.isDirector} />

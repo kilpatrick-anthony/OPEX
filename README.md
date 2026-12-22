@@ -123,3 +123,27 @@ checklist on Mondays and sends work-permission or probation reminders at 14 and
 7 days before the deadline, on the due date and the next day. Set
 `HR_REMINDER_EMAILS=true` when the pilot's recipients have been verified.
 The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
+
+## People & Access and staff submissions
+
+- Use **Admin → People & Access** to add and link profiles, create HR-only personal
+  logins, and assign Store Leads. Newly created employees use **Forgot password**
+  to set their own password. Use **Review HR grants** to audit current entitlements
+  and remove legacy grants on shared store logins. Shared store logins are blocked
+  from HR even if a legacy grant still exists.
+- **Anonymous Staff Feedback** and **Berry Good Ideas** are linked from the
+  signed-in platform chooser. They work independently of HR permission.
+  Feedback records contain the message, a random reference, the Dublin calendar
+  date and review state. They contain no submitter user, store, IP or email fields.
+  Keep feedback bodies out of logging, analytics and session replay. Confirm
+  hosting log controls and the notice shown on the form before launch.
+- Set `STAFF_FEEDBACK_EMAILS=true` to enable the daily director email.
+  It links to the restricted feedback inbox and omits the message and submitter
+  information. The worker uses the existing cron secret, SMTP and portal URL.
+  Pending deliveries are retried. Test with named pilot recipients before
+  enabling live delivery.
+- Staff ideas and public ideas share a separate director queue. Public intake is
+  opt-in with `BERRY_GOOD_IDEAS_PUBLIC=true` at
+  `https://internal.oakberry.ie/berrygoodideas`. Test the internal public route
+  and decide whether to retain public submissions before redirecting the existing
+  public website page. Leave the existing page in service until cutover is approved.

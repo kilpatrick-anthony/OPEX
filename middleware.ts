@@ -56,7 +56,7 @@ export async function middleware(request: NextRequest) {
   if (token.role === 'super_admin') return NextResponse.next();
 
   const portalAccess = normalizePortalAccess(token.portalAccess ?? DEFAULT_PORTAL_ACCESS);
-  if (portalAccess.includes(requiredPortal)) return NextResponse.next();
+  if (portalAccess.includes(requiredPortal) && !(requiredPortal === 'hr' && token.role === 'manager')) return NextResponse.next();
 
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
