@@ -1,3 +1,4 @@
+import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { HrNavigation } from '@/components/HrNavigation';
@@ -26,9 +27,12 @@ function DateStatus({ record, today }: { record: HrRecord; today: string }) {
   if (!record.due_date) return null;
   const days = daysUntil(record.due_date, today);
   const due = isDue(record.kind, record.status);
-  const label = !due ? 'Due date' : days < 0 ? `${-days} days overdue` : days === 0 ? 'Due today' : `${days} days left`;
+  const locale = getHrLocale();
+  const t = getHrText(locale);
+  const label = !due ? t('Due date') : days === -1 ? t('1 day overdue') : days < 0 ? t('{n} days overdue', {n:-days})
+    : days === 0 ? t('Due today') : days === 1 ? t('1 day left') : t('{n} days left', {n:days});
   return <span className={due && days <= 0 ? 'font-semibold text-red-700' : 'text-slate-600'}>
-    {label} · <time dateTime={record.due_date}>{record.due_date.split('-').reverse().join('/')}</time>
+    {label} · <time dateTime={record.due_date}>{formatHrDate(locale, record.due_date)}</time>
   </span>;
 }
 
@@ -52,6 +56,7 @@ function recordStats(records: HrRecord[], today: string) {
 export default async function HrPage({ searchParams }: {
   searchParams: { person?: string; location?: string; error?: string; saved?: string; archived?: string; profile?: string };
 }) {
+  const t = getHrText();
   const actor = await getHrActor();
   if (!actor) redirect('/portal');
   const overview = actor.isDirector || actor.stores.length > 0;
@@ -92,10 +97,10 @@ export default async function HrPage({ searchParams }: {
   return (
     <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
       <HrNavigation profileSelected={Boolean(actor.personId && actor.personId === personId)} />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
+      <main lang={getHrLocale()} className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
         {overview && !personId && <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Link className="hr-link" href="/hr/compliance">Monday Compliance</Link>
-          <Link className="hr-link" href="/hr/leavers">Leaver Checklists</Link>
+          <Link className="hr-link" href="/hr/compliance">{t('Monday Compliance')}</Link>
+          <Link className="hr-link" href="/hr/leavers">{t('Leaver Checklists')}</Link>
         </div>}
         {person && canEdit && person.user_id !== actor.id && <Link className="hr-link text-sm" href={`/hr/leavers?person=${person.id}`}>Leaver checklist</Link>}
         {searchParams.error === '1' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">The change could not be saved. Check the fields and reload if another person edited this record.</p>}
@@ -105,10 +110,10 @@ export default async function HrPage({ searchParams }: {
             {person && photoVersion && <img src={`/api/hr/photos/${person.id}?v=${encodeURIComponent(photoVersion)}`} alt="" width={80} height={80}
               className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-white/40 sm:h-20 sm:w-20" />}
             <div className="min-w-0">
-              <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{person?.name ?? (actor.isDirector ? 'People Overview' : overview ? 'My Team' : 'My Profile')}</h1>
+              <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{person?.name ?? t(actor.isDirector ? 'People Overview' : overview ? 'My Team' : 'My Profile')}</h1>
               <p className="mt-2 text-sm text-violet-100 sm:text-base">
                 {person ? [person.title, person.store ?? 'Field based', person.archived_at ? 'Archived' : ''].filter(Boolean).join(' · ')
-                  : overview ? 'Employee records, reviews, training and upcoming deadlines' : 'Your training, reviews, documents and goals'}
+                  : t(overview ? 'Employee records, reviews, training and upcoming deadlines' : 'Your training, reviews, documents and goals')}
               </p>
               {person && person.secondary_stores.length > 0 && <p className="mt-1 text-sm text-violet-100">
                 Secondary locations · {person.secondary_stores.join(', ')}
@@ -128,7 +133,7 @@ export default async function HrPage({ searchParams }: {
               ['Training & compliance current', `${stats.trained}/${stats.training}`, stats.missing ? `${stats.missing} incomplete with no due date` : 'Applicable items recorded'],
               ['Reviews published', `${stats.published}/${stats.reviews}`, stats.scores.length ? `Average ${mean}/5 across ${stats.scores.length} scored` : 'Performance and probation'],
             ].map(([label, count, detail]) => <section key={label} className="hr-panel">
-              <h2 className="text-sm font-medium text-slate-600">{label}</h2>
+              <h2 className="text-sm font-medium text-slate-600">{t(String(label))}</h2>
               <p className="mt-2 text-3xl font-semibold tabular-nums text-violet-950">{count}</p>
               <p className="mt-1 text-xs text-slate-600">{detail}</p>
             </section>)}
@@ -137,7 +142,7 @@ export default async function HrPage({ searchParams }: {
 
         {!personId && overview && <>
           {actor.isDirector && storeGroups.length > 0 && <section className="hr-panel">
-            <h2 className="text-xl font-semibold">Compliance by location</h2>
+            <h2 className="text-xl font-semibold">{t('Compliance by location')}</h2>
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {storeGroups.filter(([key]) => !location || location === key).map(([key, name]) => {
                 const ids = new Set(visiblePeople.filter((row) => (row.store_id?.toString() ?? 'field') === key).map((row) => row.id));
@@ -152,28 +157,28 @@ export default async function HrPage({ searchParams }: {
             </div>
           </section>}
           <section className="hr-panel">
-            <h2 className="text-xl font-semibold">Needs attention</h2>
+            <h2 className="text-xl font-semibold">{t('Needs attention')}</h2>
             {attention.length === 0 && <p className="mt-3 text-sm text-slate-600">No upcoming deadlines or incomplete checklist items in this view.</p>}
             {attention.length > 0 && <ul className="mt-3 divide-y divide-slate-100">
               {attention.map((record) => <li key={record.id} className="flex flex-wrap items-baseline justify-between gap-1 py-2 text-sm">
                 <Link className="hr-link" href={`/hr?person=${record.person_id}#record-${record.id}`}>{personNames.get(record.person_id)} · {record.title}</Link>
-                {record.due_date ? <DateStatus record={record} today={today} /> : <span className="text-slate-600">{recordStatuses[record.status]} · No due date</span>}
+                {record.due_date ? <DateStatus record={record} today={today} /> : <span className="text-slate-600">{t(recordStatuses[record.status])} · No due date</span>}
               </li>)}
             </ul>}
           </section>
           <section className="hr-panel">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl font-semibold">Employees</h2>
+              <h2 className="text-xl font-semibold">{t('Employees')}</h2>
               <div className="flex gap-4 text-sm">
                 {location && <Link className="hr-link" href="/hr">All locations</Link>}
                 {actor.isDirector && <Link className="hr-link" href={showArchived ? '/hr' : '/hr?archived=1'}>{showArchived ? 'Active only' : 'Include archived'}</Link>}
               </div>
             </div>
-            {visiblePeople.length === 0 && <p className="mt-3 text-sm text-slate-600">No employees in this view.</p>}
+            {visiblePeople.length === 0 && <p className="mt-3 text-sm text-slate-600">{t('No employees in this view.')}</p>}
             {visiblePeople.length > 0 && <ul className="mt-4 grid gap-2 md:grid-cols-2">
               {visiblePeople.map((row) => <li key={row.id}><Link href={`/hr?person=${row.id}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 hover:border-violet-500">
                 <span><span className="block font-semibold">{row.name}</span><span className="text-sm text-slate-600">{[row.title, row.store ?? 'Field based'].filter(Boolean).join(' · ')}</span></span>
-                {row.archived_at ? <span className="text-sm text-slate-600">Archived</span> : <span className="text-sm font-medium text-violet-800">View profile</span>}
+                {row.archived_at ? <span className="text-sm text-slate-600">Archived</span> : <span className="text-sm font-medium text-violet-800">{t('View profile')}</span>}
               </Link></li>)}
             </ul>}
             {showSetup && <details className="mt-5"><summary className="cursor-pointer font-semibold text-violet-800">Add employee</summary>
@@ -195,8 +200,8 @@ export default async function HrPage({ searchParams }: {
           {groups.map(([label, kinds]) => {
             const items = records.filter((record) => kinds.includes(record.kind));
             return <section className="hr-panel" key={label}>
-              <h2 className="text-xl font-semibold">{label}</h2>
-              {items.length === 0 && <p className="mt-2 text-sm text-slate-600">No records to display.</p>}
+              <h2 className="text-xl font-semibold">{t(String(label))}</h2>
+              {items.length === 0 && <p className="mt-2 text-sm text-slate-600">{t('No records to display.')}</p>}
               {items.length > 0 && <ul className="mt-4 divide-y divide-slate-100">
                 {items.map((record) => {
                   const own = person.user_id === actor.id;
@@ -206,22 +211,22 @@ export default async function HrPage({ searchParams }: {
                   return <li id={`record-${record.id}`} key={record.id} className="py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">{record.title}</h3>
-                      <span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{recordStatuses[record.status]}</span>
+                      <span className="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-900">{t(recordStatuses[record.status])}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-600">
-                      <span>{recordKinds[record.kind]}</span>
+                      <span>{t(recordKinds[record.kind])}</span>
                       <DateStatus record={record} today={today} />
                       {record.score !== null && <span>Score {record.score}/5</span>}
                       {record.kind === 'goal' && <span>Owner {record.employee_owner ? person.name : 'Manager'}</span>}
-                      {record.acknowledged_at && <span>Acknowledged</span>}
+                      {record.acknowledged_at && <span>{t('Acknowledged')}</span>}
                     </div>
                     {record.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{record.notes}</p>}
-                    {record.has_file && <a className="hr-link mt-2 inline-block text-sm" href={`/api/hr/files/${record.id}`}>Download PDF</a>}
+                    {record.has_file && <a className="hr-link mt-2 inline-block text-sm" href={`/api/hr/files/${record.id}`}>{t('Download PDF')}</a>}
                     {own && record.employee_visible && intent && !person.archived_at &&
                       <form action={employeeUpdate} className="mt-3">
                         <input type="hidden" name="record" value={record.id} />
                         <button className="hr-button" name="intent" value={intent}>
-                          {intent === 'acknowledge' ? 'Acknowledge review' : intent === 'progress' ? 'Start action' : 'Mark ready for verification'}
+                          {t(intent === 'acknowledge' ? 'Acknowledge review' : intent === 'progress' ? 'Start action' : 'Mark ready for verification')}
                         </button>
                       </form>}
                     {canEdit && (actor.isDirector || !['permit', 'document'].includes(record.kind)) &&

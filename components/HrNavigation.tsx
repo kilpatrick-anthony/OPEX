@@ -1,6 +1,7 @@
 import { Navbar, type HrNavItem } from '@/components/Navbar';
 import { getHrActor } from '@/lib/hrAccess';
 import { getInternalUser } from '@/lib/internalUser';
+import { getHrLocale } from '@/lib/hrLocaleServer';
 
 export async function HrNavigation({ profileSelected = false }: { profileSelected?: boolean } = {}) {
   const user = await getInternalUser();
@@ -53,5 +54,5 @@ export async function HrNavigation({ profileSelected = false }: { profileSelecte
   if (actor?.isAdmin) items.push({ href: '/admin/people', label: 'People & Access' });
   items.push({ href: '/portal', label: 'All Platforms' });
 
-  return <Navbar hrItems={items} staff={!actor} />;
+  return <Navbar hrItems={items} staff={!actor} hrLocale={getHrLocale()} />;
 }

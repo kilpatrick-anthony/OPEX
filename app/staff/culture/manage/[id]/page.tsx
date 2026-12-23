@@ -78,7 +78,7 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
     .sort((a,b)=>b.percent-a.percent || a.title.localeCompare(b.title));
   const highest = rankedThemes[0];
   const lowest = rankedThemes.at(-1);
-  return <StaffInputShell title={survey.title} description={`${stage} · ${survey.opens} to ${survey.closes}`}>
+  return <StaffInputShell title={survey.title} customTitle description={`${stage} · ${survey.opens} to ${survey.closes}`}>
     <div className="culture-report space-y-5">
       <nav className="report-controls flex flex-wrap items-center gap-4 text-sm">
         <Link href="/staff/culture/manage" className="hr-link">All surveys</Link>

@@ -1,3 +1,4 @@
+import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -12,6 +13,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My Week | OAKBERRY' };
 
 export default async function MyWeek({ searchParams }: { searchParams: { result?: string; task?: string } }) {
+  const locale = getHrLocale();
+  const t = getHrText(locale);
   const ctx = await getDevelopmentActor();
   if (!ctx) redirect('/login');
   const sql = await developmentDatabase();
@@ -40,55 +43,55 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     !['complete','exempt','draft','published'].includes(record.status));
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
-      {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.')}</p>}
+      {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
-        {[['Shift tasks',tasks.filter(t=>t.status!=='complete').length],['HR items',active.length],['Surveys open',surveys.length]].map(([label,count])=>
+        {[[t('Shift tasks'),tasks.filter(t=>t.status!=='complete').length],[t('HR items'),active.length],[t('Surveys open'),surveys.length]].map(([label,count])=>
           <div className="hr-panel" key={label}><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-3xl font-semibold text-violet-950">{count}</p></div>)}
       </div>
       {(surveys.length > 0 || tasks.length > 0 || active.length > 0) && <section className="hr-panel">
-        <h2 className="text-xl font-semibold">Your next steps</h2>
+        <h2 className="text-xl font-semibold">{t('Your next steps')}</h2>
         <ul className="mt-2 divide-y divide-slate-100">
-          {surveys.map(s => <li className="py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">Closes {s.closes}</span></li>)}
+          {surveys.map(s => <li className="py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">{t('Closes {date}', {date:formatHrDate(locale, s.closes)})}</span></li>)}
           {tasks.map(task => {
             const lesson = task.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
             return <li className="scroll-mt-24 py-3" id={`task-${task.id}`} key={`task-${task.id}`}>
-              <p className="font-medium">{task.shift ? `Shift ${task.shift} · ` : ''}{task.title}</p>
-              <p className="text-sm text-slate-600">{task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do'}{task.shift && task.location && ` · ${task.location}`}</p>
+              <p className="font-medium">{task.shift ? `${t('Shift {n}', {n:task.shift})} · ` : ''}{task.shift ? t(task.title) : task.title}</p>
+              <p className="text-sm text-slate-600">{t(task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do')}{task.shift && task.location && ` · ${task.location}`}</p>
               {task.status === 'open' && lesson && !task.quiz_passed_at &&
                 <details className="mt-2" open={searchParams.result === 'quiz-retry' && searchParams.task === String(task.id) ? true : undefined}>
-                  <summary className="cursor-pointer text-sm font-medium text-violet-800">Lesson and knowledge check</summary>
-                  <p className="my-2 text-sm">{lesson.text}</p>
+                  <summary className="cursor-pointer text-sm font-medium text-violet-800">{t('Lesson and knowledge check')}</summary>
+                  <p className="my-2 text-sm">{t(lesson.text)}</p>
                   <form action={submitOnboardingQuiz} className="space-y-2 text-sm">
                     <input type="hidden" name="task" value={task.id}/>
-                    <fieldset><legend className="font-semibold">{lesson.question}</legend>
+                    <fieldset><legend className="font-semibold">{t(lesson.question)}</legend>
                       {lesson.options.map((option, index) => <label key={option} className="mt-2 flex items-center gap-2">
-                        <input type="radio" name="answer" value={index} required/>{option}
+                        <input type="radio" name="answer" value={index} required/>{t(option)}
                       </label>)}
                     </fieldset>
-                    <button className="hr-button">Check answer</button>
+                    <button className="hr-button">{t('Check answer')}</button>
                   </form>
                 </details>}
               {task.status === 'open' && (!task.lesson_key || task.quiz_passed_at) &&
                 <form action={updateShiftTask} className="mt-2"><input type="hidden" name="task" value={task.id}/>
-                  <button className="hr-button" name="intent" value="ready">Ready for sign-off</button></form>}
+                  <button className="hr-button" name="intent" value="ready">{t('Ready for sign-off')}</button></form>}
             </li>;
           })}
           {active.map(record => <li key={`hr-${record.id}`} className="py-3"><Link className="hr-link" href={`/hr?person=${person?.id}#record-${record.id}`}>{record.title}</Link>
-            {record.due_date && <span className="ml-3 text-sm text-slate-600">Due {record.due_date}</span>}</li>)}
+            {record.due_date && <span className="ml-3 text-sm text-slate-600">{t('Due {date}', {date:formatHrDate(locale, record.due_date)})}</span>}</li>)}
         </ul>
       </section>}
       <section className="hr-panel">
-        <h2 className="text-xl font-semibold">Store notices</h2>
-        {!notices.length && <p className="mt-2 text-sm text-slate-600">No notices in this view.</p>}
+        <h2 className="text-xl font-semibold">{t('Store notices')}</h2>
+        {!notices.length && <p className="mt-2 text-sm text-slate-600">{t('No notices in this view.')}</p>}
         <ul className="mt-3 divide-y divide-slate-100">
           {notices.map(n => <li key={n.id} className="py-4">
             <h3 className="font-semibold">{n.title}</h3>
-            <p className="text-xs text-slate-600">{n.store ?? 'All stores'} · {n.audience === 'leads' ? 'Store Leads' : n.audience === 'team' ? 'Team members' : 'Everyone'}</p>
+            <p className="text-xs text-slate-600">{n.store ?? t('All stores')} · {t(n.audience === 'leads' ? 'Store Leads' : n.audience === 'team' ? 'Team members' : 'Everyone')}</p>
             <p className="my-2 whitespace-pre-wrap break-words text-sm">{n.body}</p>
             <div className="flex flex-wrap items-center gap-4">
-              {n.requires_ack && (n.acknowledged ? <p className="text-sm text-green-800">Acknowledged</p> :
+              {n.requires_ack && (n.acknowledged ? <p className="text-sm text-green-800">{t('Acknowledged')}</p> :
                 ctx.eligible && (!n.store_id || ctx.locations.includes(n.store_id)) && (n.audience === 'all' || n.audience === (ctx.leader ? 'leads' : 'team')) ?
-                <form action={acknowledgeNotice}><input type="hidden" name="notice" value={n.id}/><button className="hr-button">Acknowledge</button></form> : null)}
+                <form action={acknowledgeNotice}><input type="hidden" name="notice" value={n.id}/><button className="hr-button">{t('Acknowledge')}</button></form> : null)}
               {ctx.editor && <><Link className="hr-link text-sm" href={`/staff/my-week/receipts?notice=${n.id}`}>Read receipts</Link>
                 <form action={archiveNotice}><input type="hidden" name="notice" value={n.id}/><button className="hr-link text-sm">Archive</button></form></>}
             </div>
