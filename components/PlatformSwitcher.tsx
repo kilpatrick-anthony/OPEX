@@ -19,7 +19,11 @@ const PLATFORMS: Platform[] = [
   { key: 'hr', label: 'HR', description: 'People, Training & Compliance', href: '/hr' },
 ];
 
-export function PlatformSwitcher({ current }: { current: Platform['key'] }) {
+const STAFF_PLATFORM = {
+  key: 'staff', label: 'Staff', description: 'Shift guides, surveys and feedback', href: '/staff/my-week',
+} as const;
+
+export function PlatformSwitcher({ current }: { current: Platform['key'] | 'staff' }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const { user } = useCurrentUser();
@@ -29,7 +33,8 @@ export function PlatformSwitcher({ current }: { current: Platform['key'] }) {
     user.role === 'super_admin' ||
     userCanAccessPortal(user.portalAccess, platform.key)
   ));
-  const visiblePlatforms = availablePlatforms.length > 0 ? availablePlatforms : PLATFORMS.slice(0, 1);
+  const visiblePlatforms = current === 'staff' ? [STAFF_PLATFORM, ...availablePlatforms]
+    : availablePlatforms.length > 0 ? availablePlatforms : PLATFORMS.slice(0, 1);
   const active = visiblePlatforms.find((platform) => platform.key === current) ?? visiblePlatforms[0];
   const opexHref = user?.role === 'store_staff' ? '/requests' : '/dashboard';
 

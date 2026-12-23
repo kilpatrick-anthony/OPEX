@@ -53,7 +53,6 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
   ]);
   const names = new Map(stores.map(s=>[s.id,s.name]));
   return <StaffInputShell title="Skills & Onboarding" description="Track the first five shifts, practical sign-offs and coaching follow-ups.">
-    <nav className="flex flex-wrap gap-4 text-sm"><Link className="hr-link" href="/staff/my-week">My Week</Link><Link className="hr-link" href="/hr">HR profiles</Link></nav>
     {searchParams.result && <p role="status">{searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.'}</p>}
     {linkedFinding && <p className="rounded-xl bg-violet-100 p-3 text-sm text-violet-950">OAKER action #{linkedFinding.id} · {linkedFinding.title}. Choose an employee to assign coaching.</p>}
     {onboarding[0]?.total > 0 && <section className="hr-panel"><h2 className="text-xl font-semibold">Onboarding progress</h2>
