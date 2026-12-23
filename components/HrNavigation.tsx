@@ -47,6 +47,7 @@ export async function HrNavigation({ profileSelected = false }: { profileSelecte
   if (canReview) {
     items.push(
       { href: '/staff/culture/manage', label: 'Manage Surveys & Reports' },
+      { href: '/staff/culture/manage/question-bank', label: 'Culture Survey Question Bank' },
       { href: '/staff/feedback/inbox', label: 'Feedback Inbox' },
       { href: '/staff/ideas/inbox', label: 'Ideas Inbox' },
     );
