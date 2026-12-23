@@ -126,7 +126,10 @@ export default async function PeoplePage({ searchParams }: {
           </section>}
           <section className="hr-panel">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Employees</h2>
-              <Link className="hr-button" href="/admin/people?add=1">Add employee</Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link className="rounded-lg border border-violet-200 px-3.5 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50" href="/admin/people/import">Bulk add staff</Link>
+                <Link className="hr-button" href="/admin/people?add=1">Add employee</Link>
+              </div>
             </div>
             <form action="/admin/people" className="mb-3 flex flex-wrap items-end gap-3 text-sm">
               <label className="grid gap-1">Search people<input name="q" defaultValue={query} className="rounded-lg border border-slate-300 px-3 py-2" /></label>
