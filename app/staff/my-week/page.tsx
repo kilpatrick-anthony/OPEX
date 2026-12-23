@@ -4,19 +4,22 @@ import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor } from '@/lib/peopleDevelopmentDb';
 import { dublinDate } from '@/lib/hrTypes';
 import { listHrRecords, getHrPerson } from '@/lib/hrAccess';
-import { updateShiftTask } from '@/app/hr/skills/actions';
+import { getOnboardingLesson } from '@/lib/onboardingLessons';
+import { submitOnboardingQuiz, updateShiftTask } from '@/app/hr/skills/actions';
 import { acknowledgeNotice, archiveNotice, publishNotice } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'My Week | OAKBERRY' };
 
-export default async function MyWeek({ searchParams }: { searchParams: { result?: string } }) {
+export default async function MyWeek({ searchParams }: { searchParams: { result?: string; task?: string } }) {
   const ctx = await getDevelopmentActor();
   if (!ctx) redirect('/login');
   const sql = await developmentDatabase();
   const person = ctx.hr?.personId ? await getHrPerson(ctx.hr, ctx.hr.personId) : undefined;
   const [tasks, notices, stores, surveys, records] = await Promise.all([
-    person ? sql`SELECT id, shift, title, status FROM hr_shift_tasks WHERE person_id = ${person.id} ORDER BY status = 'complete', shift, id` : [],
+    person ? sql`SELECT t.id,t.shift,t.title,t.status,t.lesson_key,t.quiz_passed_at,s.name AS location
+      FROM hr_shift_tasks t LEFT JOIN stores s ON s.id=t.store_id WHERE t.person_id=${person.id}
+      ORDER BY t.status='complete',t.shift,t.id` : [],
     sql`
       SELECT n.*, s.name AS store, r.user_id IS NOT NULL AS acknowledged
       FROM hr_notices n LEFT JOIN stores s ON s.id = n.store_id
@@ -37,7 +40,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     !['complete','exempt','draft','published'].includes(record.status));
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
-      {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.'}</p>}
+      {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.')}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {[['Shift tasks',tasks.filter(t=>t.status!=='complete').length],['HR items',active.length],['Surveys open',surveys.length]].map(([label,count])=>
           <div className="hr-panel" key={label}><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-3xl font-semibold text-violet-950">{count}</p></div>)}
@@ -46,11 +49,30 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
         <h2 className="text-xl font-semibold">Your next steps</h2>
         <ul className="mt-2 divide-y divide-slate-100">
           {surveys.map(s => <li className="py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">Closes {s.closes}</span></li>)}
-          {tasks.map(task => <li className="py-3" key={`task-${task.id}`}>
-            <p className="font-medium">{task.shift ? `Shift ${task.shift} · ` : ''}{task.title}</p>
-            <p className="text-sm text-slate-600">{task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do'}</p>
-            {task.status === 'open' && <form action={updateShiftTask} className="mt-2"><input type="hidden" name="task" value={task.id}/><button className="hr-button" name="intent" value="ready">Ready for sign-off</button></form>}
-          </li>)}
+          {tasks.map(task => {
+            const lesson = task.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
+            return <li className="scroll-mt-24 py-3" id={`task-${task.id}`} key={`task-${task.id}`}>
+              <p className="font-medium">{task.shift ? `Shift ${task.shift} · ` : ''}{task.title}</p>
+              <p className="text-sm text-slate-600">{task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do'}{task.shift && task.location && ` · ${task.location}`}</p>
+              {task.status === 'open' && lesson && !task.quiz_passed_at &&
+                <details className="mt-2" open={searchParams.result === 'quiz-retry' && searchParams.task === String(task.id) ? true : undefined}>
+                  <summary className="cursor-pointer text-sm font-medium text-violet-800">Lesson and knowledge check</summary>
+                  <p className="my-2 text-sm">{lesson.text}</p>
+                  <form action={submitOnboardingQuiz} className="space-y-2 text-sm">
+                    <input type="hidden" name="task" value={task.id}/>
+                    <fieldset><legend className="font-semibold">{lesson.question}</legend>
+                      {lesson.options.map((option, index) => <label key={option} className="mt-2 flex items-center gap-2">
+                        <input type="radio" name="answer" value={index} required/>{option}
+                      </label>)}
+                    </fieldset>
+                    <button className="hr-button">Check answer</button>
+                  </form>
+                </details>}
+              {task.status === 'open' && (!task.lesson_key || task.quiz_passed_at) &&
+                <form action={updateShiftTask} className="mt-2"><input type="hidden" name="task" value={task.id}/>
+                  <button className="hr-button" name="intent" value="ready">Ready for sign-off</button></form>}
+            </li>;
+          })}
           {active.map(record => <li key={`hr-${record.id}`} className="py-3"><Link className="hr-link" href={`/hr?person=${person?.id}#record-${record.id}`}>{record.title}</Link>
             {record.due_date && <span className="ml-3 text-sm text-slate-600">Due {record.due_date}</span>}</li>)}
         </ul>

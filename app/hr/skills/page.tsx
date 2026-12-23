@@ -4,6 +4,7 @@ import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor, formId } from '@/lib/peopleDevelopmentDb';
 import { listCoachingFindings } from '@/lib/peopleOaker';
 import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
+import { onboardingPacks } from '@/lib/onboardingLessons';
 import { assignFirstShifts, assignOakerCoaching, updateShiftTask, setSkillStatus } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
   const leadStores = ctx.hr.stores;
   const [roster, stores] = await Promise.all([
     sql`
-      SELECT p.id, p.name, p.store_id, p.secondary_store_ids, s.name AS home,
+      SELECT p.id, p.name, p.title, p.store_id, p.secondary_store_ids, s.name AS home,
         (${ctx.editor} OR (p.user_id IS DISTINCT FROM ${ctx.user.id} AND p.store_id = ANY(${leadStores}::integer[]))) AS can_manage
       FROM hr_people p LEFT JOIN stores s ON s.id = p.store_id
       WHERE p.archived_at IS NULL AND (${ctx.editor} OR p.user_id = ${ctx.user.id}
@@ -52,6 +53,10 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
         percentile_cont(0.5) WITHIN GROUP (ORDER BY days) FILTER (WHERE finished) AS median FROM journeys` : [],
   ]);
   const names = new Map(stores.map(s=>[s.id,s.name]));
+  const packLocations = person ? stores.filter((store) =>
+    [person.store_id, ...person.secondary_store_ids].includes(store.id) && (ctx.editor || leadStores.includes(store.id)) &&
+    !tasks.some((task) => task.shift && task.store_id === store.id)
+  ) : [];
   return <StaffInputShell title="Skills & Onboarding" description="Track the first five shifts, practical sign-offs and coaching follow-ups.">
     {searchParams.result && <p role="status">{searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.'}</p>}
     {linkedFinding && <p className="rounded-xl bg-violet-100 p-3 text-sm text-violet-950">OAKER action #{linkedFinding.id} · {linkedFinding.title}. Choose an employee to assign coaching.</p>}
@@ -63,13 +68,22 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">{person.name}</h2><Link className="hr-link text-sm" href={`/hr?person=${person.id}`}>Open HR profile</Link>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {person.store_id && <form action={assignFirstShifts}><input type="hidden" name="person" value={person.id}/><button className="hr-button">Assign first five shifts</button></form>}
-      </div>
+      {packLocations.length > 0 &&
+        <form action={assignFirstShifts} className="hr-form">
+          <input type="hidden" name="person" value={person.id}/>
+          <label>First five shifts pack<select name="pack" defaultValue={/lead/i.test(person.title) ? 'lead' : 'team'}>
+            {Object.entries(onboardingPacks).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select></label>
+          <label>Location<select name="location" defaultValue={packLocations.some((store) => store.id === person.store_id) ? person.store_id : packLocations[0].id}>
+            {packLocations.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
+          </select></label>
+          <div className="self-end"><button className="hr-button">Assign onboarding pack</button></div>
+        </form>}
       {tasks.length > 0 && <ul className="mt-4 divide-y divide-slate-100">{tasks.map(task => <li className="py-3" key={task.id}>
         <p className="font-medium">{task.shift ? `Shift ${task.shift} · ` : ''}{task.title}</p>
-        <p className="text-sm text-slate-600">{task.status === 'complete' ? 'Signed off' : task.status === 'ready' ? 'Awaiting sign-off' : 'To do'}{task.finding_id ? ` · OAKER action #${task.finding_id} · ${task.finding_title}` : ''}</p>
+        <p className="text-sm text-slate-600">{task.status === 'complete' ? 'Signed off' : task.status === 'ready' ? 'Awaiting sign-off' : 'To do'}{task.shift && task.store_id ? ` · ${names.get(task.store_id) ?? 'Archived location'}` : ''}{task.finding_id ? ` · OAKER action #${task.finding_id} · ${task.finding_title}` : ''}</p>
         {task.status === 'complete' ? task.evidence && <p className="mt-1 whitespace-pre-wrap text-sm">{task.evidence}</p> :
+          task.lesson_key && !task.quiz_passed_at ? <p className="mt-1 text-sm text-violet-800">Awaiting employee knowledge check</p> :
           <form action={updateShiftTask} className="hr-form">
             <input type="hidden" name="task" value={task.id}/>
             <label>Sign-off evidence (optional)<input name="evidence" maxLength={2000}/></label>

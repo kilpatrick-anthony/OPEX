@@ -30,11 +30,18 @@ export async function HrNavigation({ profileSelected = false }: { profileSelecte
     items.push({ href: `/hr?person=${actor.personId}`, label: 'My Profile', active: profileSelected });
   }
 
+  if (hasOverview) {
+    items.push({ href: '/hr/compliance', label: 'Monday Compliance' });
+    items.push({ href: '/hr/leavers', label: 'Leaver Checklists' });
+  }
+
   items.push(
     { href: '/staff/culture', label: 'Workplace Surveys' },
     { href: '/staff/feedback', label: 'Anonymous Feedback' },
     { href: '/staff/ideas', label: 'Berry Good Ideas' },
   );
+
+  if (user.role !== 'manager') items.push({ href: '/staff/culture/updates', label: 'You Said, We Did' });
 
   if (canReview) {
     items.push(

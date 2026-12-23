@@ -17,6 +17,7 @@ export default async function CultureSurveys() {
     WHERE s.published AND NOT s.closed AND ${today}::date BETWEEN s.opens AND s.closes ORDER BY s.closes` : [];
   return <StaffInputShell title="Workplace culture surveys" description="Share your experience and help improve working life at OAKBERRY.">
     <nav className="flex flex-wrap gap-4 text-sm"><Link className="hr-link" href="/staff/my-week">My Week</Link>
+      {ctx.eligible && <Link className="hr-link" href="/staff/culture/updates">You Said, We Did</Link>}
       {ctx.editor && <Link className="hr-link" href="/staff/culture/manage">Manage surveys and reports</Link>}</nav>
     {!ctx.eligible ? <p className="hr-panel">Use your personal staff sign-in to complete a survey.</p> :
       !surveys.length && <p className="hr-panel">There are no open surveys right now.</p>}

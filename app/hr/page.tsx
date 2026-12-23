@@ -93,6 +93,11 @@ export default async function HrPage({ searchParams }: {
     <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
       <HrNavigation profileSelected={Boolean(actor.personId && actor.personId === personId)} />
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
+        {overview && !personId && <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <Link className="hr-link" href="/hr/compliance">Monday Compliance</Link>
+          <Link className="hr-link" href="/hr/leavers">Leaver Checklists</Link>
+        </div>}
+        {person && canEdit && person.user_id !== actor.id && <Link className="hr-link text-sm" href={`/hr/leavers?person=${person.id}`}>Leaver checklist</Link>}
         {searchParams.error === '1' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">The change could not be saved. Check the fields and reload if another person edited this record.</p>}
         {searchParams.saved === '1' && <p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">Changes saved.</p>}
         <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-8 text-white sm:px-9">

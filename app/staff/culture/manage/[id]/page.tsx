@@ -6,6 +6,7 @@ import { agreementLabels, followUpStatuses, minimumCultureResponses } from '@/li
 import { dublinDate } from '@/lib/hrTypes';
 import { changeSurveyState, saveSurveyFollowUp } from '../../actions';
 import { SurveyFields } from '../surveyFields';
+import { saveStaffCultureUpdate } from '../../updates/actions';
 import { PrintReport } from './printReport';
 import './report.css';
 
@@ -42,7 +43,7 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
   const stage = !survey.published ? 'Draft' : survey.closed || survey.closes < today ? 'Closed' : survey.opens > today ? 'Scheduled' : 'Open';
   const [{ n }] = stage === 'Closed' ? await sql`SELECT count(*)::integer AS n FROM hr_culture_responses WHERE survey_id=${id}` : [{ n: 0 }];
   const visible = stage === 'Closed' && n >= minimumCultureResponses;
-  const [ratings, priorities, comments, actions, owners] = visible ? await Promise.all([
+  const [ratings, priorities, comments, actions, owners, updates] = visible ? await Promise.all([
     sql`SELECT item.idx::integer-1 AS question, item.value::integer AS rating, count(*)::integer AS count
       FROM hr_culture_responses r CROSS JOIN LATERAL jsonb_array_elements_text(r.ratings->'values') WITH ORDINALITY AS item(value,idx)
       WHERE r.survey_id=${id} AND item.value <> '0' GROUP BY item.idx,item.value ORDER BY item.idx,item.value`,
@@ -56,7 +57,10 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
       GROUP BY question HAVING count(*)>=${minimumCultureResponses} ORDER BY question`,
     sql`SELECT a.id,a.title,a.due::text,a.status,a.update_note,a.owner,u.name AS owner_name FROM hr_culture_actions a JOIN users u ON a.owner=u.id WHERE a.survey_id=${id} ORDER BY a.status='complete',a.due,a.id`,
     sql`SELECT id,name FROM users WHERE isactive AND role IN ('director','super_admin') ORDER BY name`,
-  ]) : [[],[],[],[],[]];
+    sql`SELECT draft,published_at FROM hr_culture_staff_updates WHERE survey_id=${id}`,
+
+  ]) : [[],[],[],[],[],[]];
+  const staffUpdate = updates[0];
   const questions = survey.questions as [string,string][];
   const prompts = survey.prompts as string[];
   const summarized = questions.map(([theme,title],i)=>{
@@ -126,6 +130,30 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
             <label className="sm:col-span-2">Summarise strengths, concerns and comment themes<textarea name="summary" rows={6} maxLength={5000} defaultValue={survey.summary}/></label>
             <div><button name="intent" value="summary" className="hr-button">Save findings</button></div>
           </form>
+        </section>
+        <section id="staff-update" className="hr-panel report-controls scroll-mt-24">
+          <div className="flex flex-wrap justify-between gap-2"><h2 className="text-xl font-semibold">You Said, We Did</h2>
+            <Link href="/staff/culture/updates" className="hr-link text-sm">Staff updates</Link></div>
+          <p className="mt-2 text-sm text-slate-600">
+            Write an anonymised staff summary in your own words. Saving a draft keeps the current staff update as it is.
+            {staffUpdate?.published_at ? ' An update is published.' : ' This survey has no published staff update.'}
+          </p>
+          <form action={saveStaffCultureUpdate} className="hr-form">
+            <input type="hidden" name="survey" value={id}/>
+            <label className="sm:col-span-2">You said<textarea name="heard" rows={3} maxLength={2000} defaultValue={staffUpdate?.draft.heard}/></label>
+            <label className="sm:col-span-2">We’re doing<textarea name="planned" rows={3} maxLength={2000} defaultValue={staffUpdate?.draft.planned}/></label>
+            <label className="sm:col-span-2">We did<textarea name="done" rows={3} maxLength={2000} defaultValue={staffUpdate?.draft.done}/></label>
+            <label className="hr-check sm:col-span-2"><input type="checkbox" name="reviewed" value="yes"/>
+              I’ve checked this for names, identifying details and verbatim comments before sharing with staff.</label>
+            <div className="flex flex-wrap gap-3 sm:col-span-2">
+              <button name="intent" value="save" className="hr-button">Save draft update</button>
+              <button name="intent" value="publish" className="hr-button">Publish staff update</button>
+            </div>
+          </form>
+          {staffUpdate?.published_at && <form action={saveStaffCultureUpdate} className="mt-3">
+            <input type="hidden" name="survey" value={id}/>
+            <button name="intent" value="withdraw" className="hr-link text-sm">Withdraw staff update</button>
+          </form>}
         </section>
         <section className="space-y-3"><h2 className="text-xl font-semibold">Next steps</h2>
           {actions.map(a=><div key={a.id} className="hr-panel"><h3 className="font-semibold">{a.title}</h3>
