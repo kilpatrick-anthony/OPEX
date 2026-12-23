@@ -1,10 +1,12 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import { getInternalUser } from '@/lib/internalUser';
 import { hrDatabase, type HrPerson, type HrRecord } from '@/lib/hrDb';
 import { userCanAccessPortal } from '@/lib/portalAccess';
 
-export async function getHrActor() {
+export const getHrActor = cache(async () => {
   const user = await getInternalUser();
   if (!user || user.role === 'manager' || (user.role !== 'super_admin' && !userCanAccessPortal(user.portalAccess, 'hr'))) return null;
   const sql = await hrDatabase();
@@ -21,7 +23,7 @@ export async function getHrActor() {
     isDirector: user.role === 'director' || user.role === 'super_admin',
     stores: leadStores.map((row) => Number(row.store_id)),
   };
-}
+});
 
 export type HrActor = NonNullable<Awaited<ReturnType<typeof getHrActor>>>;
 

@@ -37,12 +37,6 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     !['complete','exempt','draft','published'].includes(record.status));
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
-      <nav className="flex flex-wrap gap-4 text-sm" aria-label="People tools">
-        <Link className="hr-link" href="/staff/handbook">Shift Handbook</Link>
-        <Link className="hr-link" href="/staff/culture">Workplace surveys</Link>
-        {ctx.hr && <Link className="hr-link" href="/hr">HR profiles</Link>}
-        {ctx.hr && <Link className="hr-link" href="/hr/skills">Skills matrix</Link>}
-      </nav>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.'}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {[['Shift tasks',tasks.filter(t=>t.status!=='complete').length],['HR items',active.length],['Surveys open',surveys.length]].map(([label,count])=>

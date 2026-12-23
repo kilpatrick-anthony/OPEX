@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Navbar } from '@/components/Navbar';
+import { HrNavigation } from '@/components/HrNavigation';
 import { getHrActor, getHrPerson } from '@/lib/hrAccess';
 import { hrDatabase, type HrPerson } from '@/lib/hrDb';
 import { userCanAccessPortal } from '@/lib/portalAccess';
@@ -91,7 +91,7 @@ export default async function PeoplePage({ searchParams }: {
   const account = accounts.find((row) => row.id === person?.user_id);
   return (
     <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
-      <Navbar />
+      <HrNavigation />
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-7 sm:px-7">
         <nav className="flex flex-wrap gap-5 text-sm" aria-label="Admin sections">
           <Link className="hr-link" href="/admin">Stores &amp; Field Team</Link>

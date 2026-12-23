@@ -7,7 +7,15 @@ import { useCurrentUser } from '@/lib/userContext';
 import { canAccess, ROLE_LABELS } from '@/lib/mockUsers';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 
-export function Navbar() {
+export type HrNavItem = {
+  href: string;
+  label: string;
+  primary?: boolean;
+  exact?: boolean;
+  active?: boolean;
+};
+
+export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staff?: boolean } = {}) {
   const pathname = usePathname();
   const { user, logout } = useCurrentUser();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -44,7 +52,7 @@ export function Navbar() {
     let cancelled = false;
 
     async function loadUnread() {
-      if (!user) return;
+      if (!user || hrItems) return;
       try {
         const response = await fetch('/api/notifications?limit=1', { cache: 'no-store' });
         if (!response.ok) return;
@@ -68,7 +76,7 @@ export function Navbar() {
       cancelled = true;
       window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
     };
-  }, [user, pathname]);
+  }, [user, pathname, hrItems]);
 
   function handleLogout() {
     logout();
@@ -87,10 +95,26 @@ export function Navbar() {
     { href: '/account',            label: 'Account',   show: Boolean(user) },
     ...(user && canAccess(user.role, 'admin') ? [{ href: '/admin', label: 'Admin', show: true }] : []),
   ];
-  const navItems = allNavItems.filter((i) => i.show);
   const primaryLabels = ['Dashboard', 'Approvals', 'Requests', 'Reports'];
-  const primaryNavItems = navItems.filter((item) => primaryLabels.includes(item.label));
-  const moreNavItems = navItems.filter((item) => !primaryLabels.includes(item.label));
+  const navItems: HrNavItem[] = hrItems ?? allNavItems.filter((item) => item.show)
+    .map((item) => ({ ...item, primary: primaryLabels.includes(item.label) }));
+  const primaryNavItems = navItems.filter((item) => item.primary);
+  const moreNavItems = navItems.filter((item) => !item.primary);
+
+  function matchesPath(item: HrNavItem) {
+    return item.active ?? (pathname === item.href || (!item.exact && pathname.startsWith(item.href + '/')));
+  }
+
+  // A report or inbox should highlight its own entry, ahead of the parent page.
+  const activeHrItem = hrItems?.filter(matchesPath).sort((a, b) => b.href.length - a.href.length)[0];
+  const isActive = (item: HrNavItem) => hrItems ? item === activeHrItem : matchesPath(item);
+
+  function closeMenus() {
+    setMenuOpen(false);
+    setDesktopMoreOpen(false);
+  }
+
+  const navLabel = hrItems ? (staff ? 'Staff navigation' : 'HR navigation') : undefined;
 
   return (
     <header className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 50%, #3a1750 100%)' }}>
@@ -99,14 +123,14 @@ export function Navbar() {
       {/* ── Top bar ───────────────────────────────────────────────────── */}
       <div className="container flex items-center justify-between py-3">
         {/* Logo */}
-        <PlatformSwitcher current="opex" />
+        <PlatformSwitcher current={hrItems ? (staff ? 'staff' : 'hr') : 'opex'} />
 
         {/* Desktop nav */}
-        <nav className="hidden md:flex flex-wrap items-center gap-1 text-sm">
+        <nav aria-label={navLabel} className="hidden md:flex flex-wrap items-center gap-1 text-sm">
           {primaryNavItems.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(item.href + '/');
+            const active = isActive(item);
             return (
-              <Link key={item.href} href={item.href}
+              <Link key={item.href} href={item.href} aria-current={hrItems && active ? 'page' : undefined} onClick={hrItems ? closeMenus : undefined}
                 className={`rounded-full px-4 py-1.5 font-medium transition-all ${active ? 'text-[#4a1f60] shadow-sm' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
                 style={active ? { background: 'rgba(255,255,255,0.95)' } : {}}>
                 <span className="relative inline-flex items-center gap-1.5">
@@ -126,9 +150,9 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={() => setDesktopMoreOpen((open) => !open)}
-                className={`flex items-center gap-1 rounded-full px-4 py-1.5 font-medium transition-all ${desktopMoreOpen ? 'bg-white text-[#4a1f60]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
+                className={`flex items-center gap-1 rounded-full px-4 py-1.5 font-medium transition-all ${desktopMoreOpen || (activeHrItem && !activeHrItem.primary) ? 'bg-white text-[#4a1f60]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}
                 aria-expanded={desktopMoreOpen}
-                aria-haspopup="menu"
+                aria-haspopup={hrItems ? undefined : "menu"}
               >
                 More
                 {unreadCount > 0 && moreNavItems.some((item) => item.href === '/account') ? (
@@ -140,14 +164,16 @@ export function Navbar() {
               </button>
 
               {desktopMoreOpen ? (
-                <div role="menu" className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                <div role={hrItems ? undefined : "menu"} className="absolute right-0 top-full mt-2 max-h-[70vh] w-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                   {moreNavItems.map((item) => {
-                    const active = pathname === item.href || pathname.startsWith(item.href + '/');
+                    const active = isActive(item);
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
-                        role="menuitem"
+                        role={hrItems ? undefined : "menuitem"}
+                        aria-current={hrItems && active ? 'page' : undefined}
+                        onClick={hrItems ? closeMenus : undefined}
                         className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active ? 'bg-sky-50 text-sky-700' : 'text-slate-700 hover:bg-slate-50'}`}
                       >
                         {item.label}
@@ -186,6 +212,7 @@ export function Navbar() {
           className="md:hidden flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen}
         >
           {menuOpen ? (
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -201,7 +228,7 @@ export function Navbar() {
 
       {/* ── Mobile drawer ─────────────────────────────────────────────── */}
       {menuOpen && (
-        <div className="md:hidden border-t border-white/10 pb-4">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto md:hidden border-t border-white/10 pb-4">
           {/* User info */}
           {user && (
             <div className="flex items-center gap-3 px-5 py-3 border-b border-white/10">
@@ -218,11 +245,11 @@ export function Navbar() {
             </div>
           )}
           {/* Nav links */}
-          <nav className="flex flex-col px-3 pt-2">
+          <nav aria-label={navLabel} className="flex flex-col px-3 pt-2">
             {navItems.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(item.href + '/');
+              const active = isActive(item);
               return (
-                <Link key={item.href} href={item.href}
+                <Link key={item.href} href={item.href} aria-current={hrItems && active ? 'page' : undefined} onClick={hrItems ? closeMenus : undefined}
                   className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all ${active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
                   {item.label}
                   {item.href === '/account' && unreadCount > 0 ? (
