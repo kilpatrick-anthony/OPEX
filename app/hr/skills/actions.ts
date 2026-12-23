@@ -4,10 +4,11 @@ import { redirect } from 'next/navigation';
 import { getHrPerson, manages } from '@/lib/hrAccess';
 import { listCoachingFindings } from '@/lib/peopleOaker';
 import { developmentDatabase, formId, getDevelopmentActor, textField } from '@/lib/peopleDevelopmentDb';
-import { firstShifts, skillLabels, standardSkills } from '@/lib/peopleDevelopment';
+import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
+import { getOnboardingLesson, onboardingTasks } from '@/lib/onboardingLessons';
 
 function result(path = '/hr/skills', ok = false): never {
-  redirect(`${path}?result=${ok ? 'saved' : 'error'}`);
+  redirect(`${path}${path.includes('?') ? '&' : '?'}result=${ok ? 'saved' : 'error'}`);
 }
 
 export async function assignFirstShifts(form: FormData) {
@@ -15,21 +16,30 @@ export async function assignFirstShifts(form: FormData) {
   const id = formId(textField(form, 'person'));
   if (!ctx?.hr || !id) return result();
   const person = await getHrPerson(ctx.hr, id);
-  if (!person || person.archived_at || !manages(ctx.hr, person) || !person.store_id) return result();
-  const tasks = person.title.toLowerCase().includes('lead')
-    ? [...firstShifts.slice(0, 4), { shift: 5, skill: 'handover', title: 'Run a handover and review the escalation procedure' }]
-    : firstShifts;
+  if (!person || person.archived_at || !manages(ctx.hr, person)) return result();
+  const destination = `/hr/skills?person=${id}`;
+  const store = formId(textField(form, 'location')) ?? person.store_id;
+  if (!store || ![person.store_id, ...person.secondary_store_ids].includes(store) ||
+      (!ctx.hr.isDirector && !ctx.hr.stores.includes(store))) return result(destination);
+
+  const pack = textField(form, 'pack') || (/lead/i.test(person.title) ? 'lead' : 'team');
+  if (pack !== 'team' && pack !== 'lead') return result(destination);
+  const tasks = onboardingTasks(pack);
   const sql = await developmentDatabase();
-  await sql`INSERT INTO hr_shift_tasks (person_id, store_id, shift, title, skill, status, completed_at, completed_by)
-    SELECT ${id}, ${person.store_id}, task.shift, task.title, task.skill,
+  const assigned = await sql`INSERT INTO hr_shift_tasks (person_id, store_id, shift, title, skill, lesson_key, status, completed_at, completed_by)
+    SELECT p.id, s.id, task.shift, task.title, task.skill, task.skill,
       CASE WHEN signoff.signed_by IS NOT NULL THEN 'complete' ELSE 'open' END,
       CASE WHEN signoff.signed_by IS NOT NULL THEN now() END, signoff.signed_by
-    FROM jsonb_to_recordset(${JSON.stringify(tasks)}::jsonb) AS task(shift integer, title text, skill text)
-    LEFT JOIN hr_skill_checks signoff ON signoff.person_id = ${id} AND signoff.skill = task.skill
-      AND signoff.location = CASE WHEN task.skill IN ('induction','close','handover') THEN ${person.store_id} ELSE 0 END
+    FROM hr_people p JOIN stores s ON s.id=${store} AND s.isactive
+      AND (s.id=p.store_id OR s.id=ANY(p.secondary_store_ids))
+    CROSS JOIN jsonb_to_recordset(${JSON.stringify(tasks)}::jsonb) AS task(shift integer, title text, skill text)
+    LEFT JOIN hr_skill_checks signoff ON signoff.person_id = p.id AND signoff.skill = task.skill
+      AND signoff.location = CASE WHEN task.skill IN ('induction','close','handover') THEN s.id ELSE 0 END
       AND signoff.status IN ('signed_off','trainer')
-    ON CONFLICT DO NOTHING`;
-  return result('/hr/skills', true);
+    WHERE p.id=${id} AND p.archived_at IS NULL
+      AND (${ctx.hr.isDirector} OR (p.user_id IS DISTINCT FROM ${ctx.user.id} AND p.store_id=ANY(${ctx.hr.stores}::integer[])))
+    ON CONFLICT DO NOTHING RETURNING id`;
+  return result(destination, assigned.length > 0);
 }
 
 export async function updateShiftTask(form: FormData) {
@@ -51,7 +61,8 @@ export async function updateShiftTask(form: FormData) {
     WITH changed AS (
       UPDATE hr_shift_tasks SET status = ${ready ? 'ready' : 'complete'}, evidence = ${evidence},
         completed_at = CASE WHEN NOT ${ready} THEN now() END, completed_by = CASE WHEN NOT ${ready} THEN ${ctx.user.id}::integer END
-      WHERE id = ${id} AND (${ready} AND status = 'open' OR NOT ${ready} AND status IN ('open','ready'))
+      WHERE id = ${id} AND (lesson_key IS NULL OR quiz_passed_at IS NOT NULL)
+        AND (${ready} AND status = 'open' OR NOT ${ready} AND status IN ('open','ready'))
       RETURNING person_id, skill
     ), signed AS (
       INSERT INTO hr_skill_checks (person_id, skill, location, status, evidence, signed_by)
@@ -64,6 +75,24 @@ export async function updateShiftTask(form: FormData) {
     SELECT person_id FROM changed
   `;
   return result(path, updated.length > 0);
+}
+
+export async function submitOnboardingQuiz(form: FormData) {
+  const ctx = await getDevelopmentActor();
+  const id = formId(textField(form, 'task'));
+  if (!ctx?.eligible || !ctx.hr?.personId || !id) return result('/staff/my-week');
+  const sql = await developmentDatabase();
+  const [task] = await sql`SELECT t.lesson_key FROM hr_shift_tasks t JOIN hr_people p ON p.id=t.person_id
+    WHERE t.id=${id} AND p.id=${ctx.hr.personId} AND p.user_id=${ctx.user.id} AND p.archived_at IS NULL
+      AND t.status='open' AND t.quiz_passed_at IS NULL`;
+  const lesson = task?.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
+  if (!lesson || textField(form, 'answer') !== String(lesson.answer)) {
+    redirect(`/staff/my-week?result=quiz-retry&task=${id}#task-${id}`);
+  }
+  const changed = await sql`UPDATE hr_shift_tasks t SET quiz_passed_at=now() FROM hr_people p
+    WHERE t.id=${id} AND t.person_id=p.id AND p.user_id=${ctx.user.id} AND p.archived_at IS NULL
+      AND t.status='open' AND t.quiz_passed_at IS NULL AND t.lesson_key=${task.lesson_key} RETURNING t.id`;
+  redirect(`/staff/my-week?result=${changed.length ? 'quiz-passed' : 'error'}#task-${id}`);
 }
 
 export async function setSkillStatus(form: FormData) {

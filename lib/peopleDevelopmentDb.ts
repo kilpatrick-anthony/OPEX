@@ -25,6 +25,8 @@ export async function developmentDatabase() {
       completed_by integer REFERENCES users(id),
       UNIQUE NULLS NOT DISTINCT (person_id, store_id, shift, finding_id)
     )`,
+    sql`ALTER TABLE hr_shift_tasks ADD COLUMN IF NOT EXISTS lesson_key text`,
+    sql`ALTER TABLE hr_shift_tasks ADD COLUMN IF NOT EXISTS quiz_passed_at timestamptz`,
     sql`CREATE TABLE IF NOT EXISTS hr_skill_checks (
       person_id integer NOT NULL REFERENCES hr_people(id) ON DELETE CASCADE,
       skill text NOT NULL,
@@ -73,6 +75,13 @@ export async function developmentDatabase() {
       questions jsonb NOT NULL,
       prompts jsonb NOT NULL,
       summary text NOT NULL DEFAULT ''
+    )`,
+    sql`CREATE TABLE IF NOT EXISTS hr_culture_staff_updates (
+      survey_id integer PRIMARY KEY REFERENCES hr_culture_surveys(id) ON DELETE CASCADE,
+      draft jsonb NOT NULL,
+      published jsonb,
+      published_at timestamptz,
+      edited_by integer NOT NULL REFERENCES users(id)
     )`,
     sql`CREATE TABLE IF NOT EXISTS hr_culture_participation (
       survey_id integer NOT NULL REFERENCES hr_culture_surveys(id) ON DELETE CASCADE,

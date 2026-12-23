@@ -35,7 +35,7 @@ export default async function NoticeReceipts({ searchParams }: { searchParams: {
       (${notice.audience} = 'all' OR (${notice.audience} = 'leads' AND lead) OR (${notice.audience} = 'team' AND NOT lead))
     ORDER BY r.acknowledged_at NULLS FIRST, a.name
   `;
-  return <StaffInputShell title={notice.title} description="Acknowledgements from the currently eligible named accounts.">
+  return <StaffInputShell title={notice.title} customTitle description="Acknowledgements from the currently eligible named accounts.">
     <Link href="/staff/my-week" className="hr-link">Back to My Week</Link>
     <section className="hr-panel">
       <p className="font-semibold">{notice.requires_ack ? `${audience.filter(a=>a.acknowledged_at).length} of ${audience.length} acknowledged` : 'This notice does not require acknowledgement.'}</p>

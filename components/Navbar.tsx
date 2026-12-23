@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
 import { canAccess, ROLE_LABELS } from '@/lib/mockUsers';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
+import { HrLanguagePicker } from '@/components/HrLanguagePicker';
+import { translateHrNavigation, type HrLocale } from '@/lib/hrLocale';
 
 export type HrNavItem = {
   href: string;
@@ -15,7 +17,7 @@ export type HrNavItem = {
   active?: boolean;
 };
 
-export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staff?: boolean } = {}) {
+export function Navbar({ hrItems, staff = false, hrLocale }: { hrItems?: HrNavItem[]; staff?: boolean; hrLocale?: HrLocale } = {}) {
   const pathname = usePathname();
   const { user, logout } = useCurrentUser();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -114,16 +116,17 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
     setDesktopMoreOpen(false);
   }
 
-  const navLabel = hrItems ? (staff ? 'Staff navigation' : 'HR navigation') : undefined;
+  const t = (text: string) => hrLocale ? translateHrNavigation(hrLocale, text) : text;
+  const navLabel = hrItems ? t(staff ? 'Staff navigation' : 'HR navigation') : undefined;
 
   return (
-    <header className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 50%, #3a1750 100%)' }}>
+    <header lang={hrLocale} className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 50%, #3a1750 100%)' }}>
       <div className="h-[2px] w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)' }} />
 
       {/* ── Top bar ───────────────────────────────────────────────────── */}
       <div className="container flex items-center justify-between py-3">
         {/* Logo */}
-        <PlatformSwitcher current={hrItems ? (staff ? 'staff' : 'hr') : 'opex'} />
+        <PlatformSwitcher current={hrItems ? (staff ? 'staff' : 'hr') : 'opex'} hrLocale={hrLocale} />
 
         {/* Desktop nav */}
         <nav aria-label={navLabel} className="hidden md:flex flex-wrap items-center gap-1 text-sm">
@@ -134,7 +137,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
                 className={`rounded-full px-4 py-1.5 font-medium transition-all ${active ? 'text-[#4a1f60] shadow-sm' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
                 style={active ? { background: 'rgba(255,255,255,0.95)' } : {}}>
                 <span className="relative inline-flex items-center gap-1.5">
-                  {item.label}
+                  {t(item.label)}
                   {item.href === '/account' && unreadCount > 0 ? (
                     <span className="flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
                       {Math.min(unreadCount, 99)}
@@ -154,7 +157,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
                 aria-expanded={desktopMoreOpen}
                 aria-haspopup={hrItems ? undefined : "menu"}
               >
-                More
+                {t('More')}
                 {unreadCount > 0 && moreNavItems.some((item) => item.href === '/account') ? (
                   <span className="h-2 w-2 rounded-full bg-rose-500 ring-2 ring-[#5c256f]" aria-label={`${unreadCount} unread notifications`} />
                 ) : null}
@@ -176,7 +179,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
                         onClick={hrItems ? closeMenus : undefined}
                         className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active ? 'bg-sky-50 text-sky-700' : 'text-slate-700 hover:bg-slate-50'}`}
                       >
-                        {item.label}
+                        {t(item.label)}
                         {item.href === '/account' && unreadCount > 0 ? (
                           <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
                             {Math.min(unreadCount, 99)}
@@ -201,17 +204,20 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
             <button onClick={handleLogout}
               className="rounded-full px-3 py-1.5 text-sm font-medium transition-all hover:bg-white/10"
               style={{ color: 'rgba(255,255,255,0.65)' }}>
-              Sign out
+              {t('Sign out')}
             </button>
           </div>
         )}
 
         {/* Mobile: hamburger button */}
+        {hrLocale && <div className="ml-auto mr-2 md:ml-2 md:mr-0">
+          <HrLanguagePicker key={hrLocale} locale={hrLocale} />
+        </div>}
         <button
           type="button"
           className="md:hidden flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
           onClick={() => setMenuOpen((v) => !v)}
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={t(menuOpen ? 'Close menu' : 'Open menu')}
           aria-expanded={menuOpen}
         >
           {menuOpen ? (
@@ -239,7 +245,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-white">{user.name}</p>
                 <p className="text-xs" style={{ color: 'rgba(255,255,255,0.6)' }}>
-                  {user.role === 'store_staff' ? 'Store' : (user.title || ROLE_LABELS[user.role])}
+                  {user.role === 'store_staff' ? t('Store') : (user.title || ROLE_LABELS[user.role])}
                 </p>
               </div>
             </div>
@@ -251,7 +257,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
               return (
                 <Link key={item.href} href={item.href} aria-current={hrItems && active ? 'page' : undefined} onClick={hrItems ? closeMenus : undefined}
                   className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all ${active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
-                  {item.label}
+                  {t(item.label)}
                   {item.href === '/account' && unreadCount > 0 ? (
                     <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
                       {Math.min(unreadCount, 99)}
@@ -266,7 +272,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
             <div className="px-3 pt-2 border-t border-white/10 mt-2">
               <button onClick={handleLogout}
                 className="w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-white/65 hover:bg-white/10 hover:text-white transition-all">
-                Sign out
+                {t('Sign out')}
               </button>
             </div>
           )}
@@ -280,7 +286,7 @@ export function Navbar({ hrItems, staff = false }: { hrItems?: HrNavItem[]; staf
         <div className="hidden md:flex container items-center justify-end gap-1.5 py-1 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
           <span style={{ color: 'rgba(255,255,255,0.75)' }}>{user.name}</span>
           <span>·</span>
-          <span>{user.role === 'store_staff' ? 'Store' : (user.title || ROLE_LABELS[user.role])}</span>
+          <span>{user.role === 'store_staff' ? t('Store') : (user.title || ROLE_LABELS[user.role])}</span>
         </div>
       )}
     </header>
