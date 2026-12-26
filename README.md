@@ -142,11 +142,8 @@ The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
   information. The worker uses the existing cron secret, SMTP and portal URL.
   Pending deliveries are retried. Test with named pilot recipients before
   enabling live delivery.
-- Staff ideas and public ideas share a separate director queue. Public intake is
-  opt-in with `BERRY_GOOD_IDEAS_PUBLIC=true` at
-  `https://internal.oakberry.ie/berrygoodideas`. Test the internal public route
-  and decide whether to retain public submissions before redirecting the existing
-  public website page. Leave the existing page in service until the new intake is verified.
+- Berry Good Ideas uses the signed-in staff form at `/staff/ideas`. The former
+  public form URL, `/berrygoodideas`, forwards there when public intake is off.
 - Idea notifications are queued for new submissions in Vercel production. Each email links
   to the signed-in Ideas Inbox. Super Admins can choose recipients or pause email from
   **People & Access → Berry Good Ideas notifications**. The initial setting uses all
