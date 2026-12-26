@@ -3,6 +3,7 @@ import { getInternalUser } from '@/lib/internalUser';
 import { IdeasForm } from './form';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 export const metadata = { title: 'Berry Good Ideas | OAKBERRY' };
 
 export default async function StaffIdeasPage({ searchParams }: { searchParams: { sent?: string; error?: string } }) {

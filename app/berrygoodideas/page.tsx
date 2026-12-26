@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { IdeasForm } from '@/app/staff/ideas/form';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 export const metadata = { title: 'Berry Good Ideas | OAKBERRY' };
 
 export default function PublicIdeasPage({ searchParams }: { searchParams: { sent?: string; error?: string } }) {

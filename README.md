@@ -146,7 +146,12 @@ The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
   opt-in with `BERRY_GOOD_IDEAS_PUBLIC=true` at
   `https://internal.oakberry.ie/berrygoodideas`. Test the internal public route
   and decide whether to retain public submissions before redirecting the existing
-  public website page. Leave the existing page in service until cutover is approved.
+  public website page. Leave the existing page in service until the new intake is verified.
+- Idea notifications are queued for new submissions in Vercel production. Each email links
+  to the signed-in Ideas Inbox. Super Admins can choose recipients or pause email from
+  **People & Access → Berry Good Ideas notifications**. The initial setting uses all
+  active Directors. Delivery is attempted on submission and retried by the daily cron.
+  It uses the project SMTP configuration and does not backfill older ideas.
 
 ## People development and culture surveys
 

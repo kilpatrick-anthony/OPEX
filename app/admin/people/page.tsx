@@ -97,6 +97,7 @@ export default async function PeoplePage({ searchParams }: {
           <Link className="hr-link" href="/admin">Stores &amp; Field Team</Link>
           <Link className="hr-link" href="/admin/people" aria-current={!reviewing ? 'page' : undefined}>People &amp; Access</Link>
           <Link className="hr-link" href="/admin/people?review=1" aria-current={reviewing ? 'page' : undefined}>Review HR grants</Link>
+          <Link className="hr-link" href="/admin/people/ideas-notifications">Berry Good Ideas notifications</Link>
         </nav>
         <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-7 text-white sm:px-9">
           <h1 className="text-3xl font-semibold">{reviewing ? 'Review HR grants' : 'People & Access'}</h1>
