@@ -18,7 +18,7 @@ export async function submitFeedback(form: FormData) {
 
 async function saveIdea(form: FormData, publicForm: boolean) {
   if (publicForm) {
-    if (process.env.BERRY_GOOD_IDEAS_PUBLIC !== 'true') redirect('https://oakberry.ie/berrygoodideas');
+    if (process.env.BERRY_GOOD_IDEAS_PUBLIC !== 'true') redirect('/staff/ideas');
   } else if (!await getInternalUser()) redirect('/login?next=ideas');
   const url = publicForm ? '/berrygoodideas' : '/staff/ideas';
   if (publicForm && value(form, 'website')) redirect(`${url}?sent=1`);
