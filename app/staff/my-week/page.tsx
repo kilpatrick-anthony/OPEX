@@ -43,6 +43,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     !['complete','exempt','draft','published'].includes(record.status));
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
+      <Link href="/staff/ideas" className="hr-link text-sm">{t('Berry Good Ideas')}</Link>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
       <div className="grid gap-3 sm:grid-cols-3">
         {[[t('Shift tasks'),tasks.filter(t=>t.status!=='complete').length],[t('HR items'),active.length],[t('Surveys open'),surveys.length]].map(([label,count])=>

@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { sendBusinessIdeaMail } from '@/lib/businessIdeaMail';
 import { getInternalUser } from '@/lib/internalUser';
 import { addBusinessIdea, addStaffFeedback, ideaStatuses, staffInputDatabase, validSubmissionId } from '@/lib/staffInputDb';
 
@@ -32,6 +33,13 @@ async function saveIdea(form: FormData, publicForm: boolean) {
     redirect(`${url}?error=fields`);
   }
   const saved = await addBusinessIdea({ id, title, idea, benefit, contact: contact || null, publicForm });
+  if (saved) {
+    try {
+      await sendBusinessIdeaMail(id);
+    } catch {
+      console.error('Berry Good Ideas notifications are pending.');
+    }
+  }
   redirect(`${url}?${saved ? 'sent=1' : 'error=busy'}`);
 }
 

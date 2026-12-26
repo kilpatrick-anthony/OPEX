@@ -33,7 +33,10 @@ export default async function IdeasInbox({ searchParams }: { searchParams: { sta
           </label>
           <button className="hr-button">Filter</button>
         </form>
-        <Link className="hr-link text-sm" href="/staff/feedback/inbox">Staff Feedback inbox</Link>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link className="hr-link" href="/staff/feedback/inbox">Staff Feedback inbox</Link>
+          {user.role === 'super_admin' && <Link className="hr-link" href="/admin/people/ideas-notifications">Email recipients</Link>}
+        </div>
       </div>
       {!items.length && <p className="hr-panel">No ideas in this view.</p>}
       <ul className="space-y-3">{items.slice(0, 25).map((item) => <li className="hr-panel" key={item.id}>

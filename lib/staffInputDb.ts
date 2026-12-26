@@ -33,6 +33,25 @@ export async function staffInputDatabase() {
       submitted_on date NOT NULL,
       status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'reviewing', 'planned', 'implemented', 'closed'))
     )`,
+    sql`CREATE TABLE IF NOT EXISTS business_idea_mail_settings (
+      id boolean PRIMARY KEY CHECK (id),
+      recipient_ids integer[],
+      version integer NOT NULL,
+      updated_by integer NOT NULL REFERENCES users(id)
+    )`,
+    sql`CREATE TABLE IF NOT EXISTS business_idea_mail (
+      idea_id uuid NOT NULL REFERENCES business_ideas(id) ON DELETE CASCADE,
+      recipient_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      queued_at timestamptz NOT NULL DEFAULT now(),
+      claimed_at timestamptz,
+      sent_at timestamptz,
+      PRIMARY KEY (idea_id, recipient_id)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS business_idea_pending_mail ON business_idea_mail (queued_at, recipient_id) WHERE sent_at IS NULL`,
+    sql`CREATE OR REPLACE VIEW business_idea_mail_recipients AS
+      SELECT u.id, u.email FROM users u LEFT JOIN business_idea_mail_settings s ON s.id
+      WHERE u.isactive AND u.role IN ('director','super_admin') AND trim(u.email)<>''
+        AND CASE WHEN s.recipient_ids IS NULL THEN u.role='director' ELSE u.id=ANY(s.recipient_ids) END`,
     sql`CREATE INDEX IF NOT EXISTS business_ideas_status ON business_ideas (status, submitted_on)`,
     sql`CREATE INDEX IF NOT EXISTS staff_feedback_date ON staff_feedback (reviewed, received_on)`,
     sql`CREATE INDEX IF NOT EXISTS staff_feedback_pending_mail ON staff_feedback_mail (director_id) WHERE sent_at IS NULL`,
@@ -89,6 +108,10 @@ export async function addStaffFeedback(id: string, message: string) {
   return Boolean(result);
 }
 
+export function ideaNotificationsEnabled() {
+  return process.env.VERCEL_ENV === 'production';
+}
+
 export async function addBusinessIdea(input: {
   id: string; title: string; idea: string; benefit: string; contact: string | null; publicForm: boolean;
 }) {
@@ -107,6 +130,10 @@ export async function addBusinessIdea(input: {
       INSERT INTO business_ideas (id, title, idea, benefit, contact, submitted_on)
       SELECT ${id}::uuid, ${title}, ${idea}, ${benefit}, ${contact}, ${day} FROM allowance
       ON CONFLICT (id) DO NOTHING RETURNING id
+    ), queued AS (
+      INSERT INTO business_idea_mail (idea_id, recipient_id)
+      SELECT i.id, r.id FROM submitted i CROSS JOIN business_idea_mail_recipients r
+      WHERE ${ideaNotificationsEnabled()} ON CONFLICT DO NOTHING
     )
     SELECT id FROM submitted UNION ALL SELECT id FROM existing
   `;
