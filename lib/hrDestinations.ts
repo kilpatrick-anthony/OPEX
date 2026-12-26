@@ -1,0 +1,92 @@
+import type { HrActor } from '@/lib/hrAccess';
+
+const sections = {
+  dashboard: { label: 'HR Dashboard', area: 'start' },
+  week: { label: 'My Week', area: 'start' },
+  people: { label: 'People Overview', area: 'people' },
+  profile: { label: 'My Profile', area: 'people' },
+  skills: { label: 'Skills & Onboarding', area: 'people' },
+  handbook: { label: 'Shift Handbook', area: 'start' },
+  compliance: { label: 'Monday Compliance', area: 'people' },
+  leavers: { label: 'Leaver Checklists', area: 'people' },
+  surveys: { label: 'Workplace Surveys', area: 'voice' },
+  feedback: { label: 'Anonymous Feedback', area: 'voice' },
+  ideas: { label: 'Berry Good Ideas', area: 'voice' },
+  updates: { label: 'You Said, We Did', area: 'voice' },
+  surveyManagement: { label: 'Manage Surveys & Reports', area: 'management' },
+  questionBank: { label: 'Culture Survey Question Bank', area: 'management' },
+  feedbackInbox: { label: 'Feedback Inbox', area: 'management' },
+  ideasInbox: { label: 'Ideas Inbox', area: 'management' },
+  access: { label: 'People & Access', area: 'management' },
+  help: { label: 'Help', area: 'start' },
+  platforms: { label: 'All Platforms', area: 'start' },
+} as const;
+
+export type HrDestinationKey = keyof typeof sections;
+export type HrDestination = {
+  key: HrDestinationKey;
+  href: string;
+  label: string;
+  area: (typeof sections)[HrDestinationKey]['area'];
+  primary?: boolean;
+  exact?: boolean;
+};
+
+function destination(key: HrDestinationKey, href: string, primary = false, exact = false): HrDestination {
+  return { key, href, ...sections[key], primary, exact };
+}
+
+export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'isAdmin'|'personId'|'stores'> | null) {
+  const overview = Boolean(actor && (actor.isDirector || actor.stores.length));
+  const canReview = role === 'director' || role === 'super_admin';
+  const items = [destination('week','/staff/my-week',true)];
+
+  if (actor) {
+    items.unshift(destination('dashboard','/hr',true,true));
+    if (overview) {
+      items.push({
+        ...destination('people','/hr?view=people',true),
+        label: actor.isDirector ? sections.people.label : 'My Team',
+      });
+      if (actor.personId) items.push(destination('profile',`/hr?person=${actor.personId}`));
+    } else {
+      items.push(destination('profile','/hr?view=profile',true));
+    }
+    items.push(destination('skills','/hr/skills'));
+  }
+
+  items.push(destination('handbook','/staff/handbook'), destination('help','/staff/help',true));
+
+  if (overview) {
+    items.push(destination('compliance','/hr/compliance'), destination('leavers','/hr/leavers'));
+  }
+
+  items.push(
+    destination('surveys','/staff/culture'),
+    destination('feedback','/staff/feedback'),
+    destination('ideas','/staff/ideas'),
+  );
+
+  if (role !== 'manager') items.push(destination('updates','/staff/culture/updates'));
+
+  if (canReview) {
+    items.push(
+      destination('surveyManagement','/staff/culture/manage'),
+      destination('questionBank','/staff/culture/manage/question-bank'),
+      destination('feedbackInbox','/staff/feedback/inbox'),
+      destination('ideasInbox','/staff/ideas/inbox'),
+    );
+  }
+  if (actor?.isAdmin) items.push(destination('access','/admin/people'));
+  items.push(destination('platforms','/portal'));
+  return items;
+}
+
+export function hrLandingView(query: {
+  view?: string; person?: string; location?: string; archived?: string;
+  error?: string; saved?: string; profile?: string;
+}) {
+  if (query.view === 'people' || query.view === 'profile' ||
+      query.person || query.location || query.archived || query.error || query.saved || query.profile) return 'people';
+  return 'dashboard';
+}

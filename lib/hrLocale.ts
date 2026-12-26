@@ -27,6 +27,8 @@ export function makeHrTranslator(rows: readonly TranslationRow[]) {
 
 export const hrNavigationMessages = [
   ['Language', 'Teanga', 'Idioma', 'Langue', 'Idioma', 'Sprache'],
+  ['HR Dashboard', 'Deais Acmhainní Daonna', 'Painel de RH', 'Tableau de bord RH', 'Panel de RR. HH.', 'HR-Übersicht'],
+  ['Help', 'Cabhair', 'Ajuda', 'Aide', 'Ayuda', 'Hilfe'],
   ['My Week', 'Mo Sheachtain', 'Minha Semana', 'Ma semaine', 'Mi semana', 'Meine Woche'],
   ['My Profile', 'Mo Phróifíl', 'Meu Perfil', 'Mon profil', 'Mi perfil', 'Mein Profil'],
   ['My Team', 'M’Fhoireann', 'Minha Equipe', 'Mon équipe', 'Mi equipo', 'Mein Team'],
