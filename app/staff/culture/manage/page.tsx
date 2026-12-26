@@ -15,7 +15,10 @@ export default async function ManageSurveys({ searchParams }: { searchParams: { 
   const today = dublinDate();
   const rows = await sql`SELECT id,title,opens::text,closes::text,published,closed FROM hr_culture_surveys ORDER BY id DESC`;
   return <StaffInputShell title="Manage workplace surveys" description="Build a draft, set its dates and review the report when it closes.">
-    <Link href="/staff/culture" className="hr-link text-sm">Staff survey page</Link>
+    <nav className="flex flex-wrap gap-4 text-sm">
+      <Link href="/staff/culture" className="hr-link">Staff survey page</Link>
+      <Link href="/staff/culture/manage/question-bank" className="hr-link">Culture survey question bank</Link>
+    </nav>
     {searchParams.result==='error' && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">Check the dates, title and question format.</p>}
     <section className="hr-panel"><h2 className="text-xl font-semibold">Surveys</h2>
       {!rows.length && <p className="mt-2 text-sm text-slate-600">No surveys have been created.</p>}

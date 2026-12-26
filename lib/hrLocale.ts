@@ -27,6 +27,8 @@ export function makeHrTranslator(rows: readonly TranslationRow[]) {
 
 export const hrNavigationMessages = [
   ['Language', 'Teanga', 'Idioma', 'Langue', 'Idioma', 'Sprache'],
+  ['HR Dashboard', 'Deais Acmhainní Daonna', 'Painel de RH', 'Tableau de bord RH', 'Panel de RR. HH.', 'HR-Übersicht'],
+  ['Help', 'Cabhair', 'Ajuda', 'Aide', 'Ayuda', 'Hilfe'],
   ['My Week', 'Mo Sheachtain', 'Minha Semana', 'Ma semaine', 'Mi semana', 'Meine Woche'],
   ['My Profile', 'Mo Phróifíl', 'Meu Perfil', 'Mon profil', 'Mi perfil', 'Mein Profil'],
   ['My Team', 'M’Fhoireann', 'Minha Equipe', 'Mon équipe', 'Mi equipo', 'Mein Team'],
@@ -41,6 +43,7 @@ export const hrNavigationMessages = [
   ['Berry Good Ideas', 'Berry Good Ideas', 'Berry Good Ideas', 'Berry Good Ideas', 'Berry Good Ideas', 'Berry Good Ideas'],
   ['You Said, We Did', 'Dúirt Sibh, Rinneamar', 'Vocês falaram, nós agimos', 'Vous l’avez dit, nous l’avons fait', 'Nos lo dijisteis, actuamos', 'Ihr habt es gesagt, wir haben gehandelt'],
   ['Manage Surveys & Reports', 'Bainistigh Suirbhéanna agus Tuarascálacha', 'Gerenciar pesquisas e relatórios', 'Gérer les enquêtes et rapports', 'Gestionar encuestas e informes', 'Umfragen und Berichte verwalten'],
+  ['Culture Survey Question Bank', 'Banc Ceisteanna Shuirbhé an Chultúir', 'Banco de perguntas da pesquisa de clima', 'Banque de questions des enquêtes', 'Banco de preguntas de clima laboral', 'Fragenpool für Mitarbeiterbefragungen'],
   ['Feedback Inbox', 'Bosca Isteach Aiseolais', 'Caixa de feedback', 'Boîte de retours', 'Bandeja de comentarios', 'Feedback-Postfach'],
   ['Ideas Inbox', 'Bosca Isteach Smaointe', 'Caixa de ideias', 'Boîte à idées', 'Bandeja de ideas', 'Ideen-Postfach'],
   ['People & Access', 'Foireann agus Rochtain', 'Pessoas e acesso', 'Personnel et accès', 'Personal y acceso', 'Personal und Zugriff'],

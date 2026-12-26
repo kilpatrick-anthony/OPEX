@@ -82,6 +82,7 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
     <div className="culture-report space-y-5">
       <nav className="report-controls flex flex-wrap items-center gap-4 text-sm">
         <Link href="/staff/culture/manage" className="hr-link">All surveys</Link>
+        {stage==='Draft' && <Link href="/staff/culture/manage/question-bank" className="hr-link">Culture survey question bank</Link>}
         {stage==='Open' && <Link href={`/staff/culture/${id}`} className="hr-link">Staff survey link</Link>}
         {visible && <PrintReport/>}
       </nav>

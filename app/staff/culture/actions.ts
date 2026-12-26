@@ -1,5 +1,6 @@
 'use server';
 
+import { cultureSurveyLimits } from '@/lib/cultureQuestionBank';
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { developmentDatabase, formId, getDevelopmentActor, isDate, textField } from '@/lib/peopleDevelopmentDb';
@@ -23,8 +24,8 @@ export async function saveSurvey(form: FormData) {
   });
   const prompts = textField(form, 'prompts').split('\n').map(l=>l.trim()).filter(Boolean);
   if (!title || title.length > 120 || intro.length > 2000 || !isDate(opens) || !isDate(closes) || closes < opens ||
-    !questions.length || questions.length > 30 || questions.some(([theme,q])=>!theme || theme.length > 80 || !q || q.length > 240) ||
-    prompts.length > 8 || prompts.some(p=>p.length>240)) return failed(path);
+    !questions.length || questions.length > cultureSurveyLimits.rating || questions.some(([theme,q])=>!theme || theme.length > 80 || !q || q.length > 240) ||
+    prompts.length > cultureSurveyLimits.comment || prompts.some(p=>p.length>240)) return failed(path);
   const sql = await developmentDatabase();
   const rows = id ? await sql`UPDATE hr_culture_surveys SET title=${title}, intro=${intro}, opens=${opens}, closes=${closes},
     questions=${JSON.stringify(questions)}::jsonb, prompts=${JSON.stringify(prompts)}::jsonb WHERE id=${id} AND NOT published RETURNING id`

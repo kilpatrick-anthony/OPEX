@@ -2,6 +2,9 @@ import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { HrNavigation } from '@/components/HrNavigation';
+import { hrLandingView } from '@/lib/hrDestinations';
+import { getInternalUser } from '@/lib/internalUser';
+import { HrDashboard } from './dashboard';
 import { getHrActor, getHrPerson, listHrPeople, listHrRecords, manages } from '@/lib/hrAccess';
 import { hrDatabase, type HrRecord } from '@/lib/hrDb';
 import { canViewProfileContact, getProfileContact, getProfilePhotoVersion } from '@/lib/hrProfileDetails';
@@ -54,17 +57,19 @@ function recordStats(records: HrRecord[], today: string) {
 }
 
 export default async function HrPage({ searchParams }: {
-  searchParams: { person?: string; location?: string; error?: string; saved?: string; archived?: string; profile?: string };
+  searchParams: { view?: string; person?: string; location?: string; error?: string; saved?: string; archived?: string; profile?: string };
 }) {
-  const t = getHrText();
+  const user = await getInternalUser();
   const actor = await getHrActor();
-  if (!actor) redirect('/portal');
+  if (!user || !actor) redirect('/portal');
+  if (hrLandingView(searchParams) === 'dashboard') return <HrDashboard role={user.role} actor={actor} />;
+  const t = getHrText();
   const overview = actor.isDirector || actor.stores.length > 0;
   const showArchived = actor.isDirector && searchParams.archived === '1';
   const people = await listHrPeople(actor, showArchived);
   const requested = Number(searchParams.person);
   const personId = Number.isInteger(requested) && requested > 0 && requested <= 2_147_483_647
-    ? requested : overview ? null : actor.personId;
+    ? requested : !overview || searchParams.view === 'profile' ? actor.personId : null;
   const person = personId ? await getHrPerson(actor, personId) : undefined;
   const location = searchParams.location;
   const visiblePeople = location ? people.filter((row) => (row.store_id?.toString() ?? 'field') === location) : people;
@@ -96,7 +101,7 @@ export default async function HrPage({ searchParams }: {
 
   return (
     <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
-      <HrNavigation profileSelected={Boolean(actor.personId && actor.personId === personId)} />
+      <HrNavigation peopleSelected profileSelected={!overview || Boolean(actor.personId && actor.personId === personId)} />
       <main lang={getHrLocale()} className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
         {overview && !personId && <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link className="hr-link" href="/hr/compliance">{t('Monday Compliance')}</Link>
@@ -170,8 +175,8 @@ export default async function HrPage({ searchParams }: {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-semibold">{t('Employees')}</h2>
               <div className="flex gap-4 text-sm">
-                {location && <Link className="hr-link" href="/hr">All locations</Link>}
-                {actor.isDirector && <Link className="hr-link" href={showArchived ? '/hr' : '/hr?archived=1'}>{showArchived ? 'Active only' : 'Include archived'}</Link>}
+                {location && <Link className="hr-link" href="/hr?view=people">All locations</Link>}
+                {actor.isDirector && <Link className="hr-link" href={showArchived ? '/hr?view=people' : '/hr?archived=1'}>{showArchived ? 'Active only' : 'Include archived'}</Link>}
               </div>
             </div>
             {visiblePeople.length === 0 && <p className="mt-3 text-sm text-slate-600">{t('No employees in this view.')}</p>}
