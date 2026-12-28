@@ -8,6 +8,7 @@ const sections = {
   skills: { label: 'Skills & Onboarding', area: 'people' },
   handbook: { label: 'Shift Handbook', area: 'start' },
   compliance: { label: 'Monday Compliance', area: 'people' },
+  attendance: { label: 'Attendance & Sick Leave', area: 'people' },
   leavers: { label: 'Leaver Checklists', area: 'people' },
   surveys: { label: 'Workplace Surveys', area: 'voice' },
   feedback: { label: 'Anonymous Feedback', area: 'voice' },
@@ -60,6 +61,8 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
   if (overview) {
     items.push(destination('compliance','/hr/compliance'), destination('leavers','/hr/leavers'));
   }
+
+  if (actor?.isDirector) items.push(destination('attendance','/hr/attendance'));
 
   items.push(
     destination('surveys','/staff/culture'),
