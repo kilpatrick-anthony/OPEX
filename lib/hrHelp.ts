@@ -48,6 +48,14 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'The dashboard reads HR records. Items held only in the separate Monday tracker need to be recorded in HR to appear here.',
     ] },
   ],
+  attendance: [
+    { title: 'Track punctuality and statutory sick leave', steps: [
+      'Open Attendance & Sick Leave using director or super admin access. Select a reporting date and optionally an employee.',
+      'Record the approved scheduled start and actual clock-in, or record a sick day with the correct legal employer, ordinary hours and certification status. Use Pending review until evidence is confirmed.',
+      'Review weekly, monthly and annual totals. Use Correct entry or Exclude for errors. Record the actual absence date so a new calendar year starts a separate balance.',
+      'Check the annual paid-day entitlement and approved payroll before classifying a day as paid. Do not enter medical diagnoses in the source field.',
+    ] },
+  ],
   leavers: [
     { title: 'Prepare and close a leaver checklist', steps: [
       'Open Leaver Checklists, select the employee, enter their last working day and start the checklist.',
