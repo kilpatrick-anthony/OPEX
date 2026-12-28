@@ -173,3 +173,29 @@ The endpoint uses the existing `CRON_SECRET`, SMTP settings and `NEXTAUTH_URL`.
   rating distributions, priority votes, written responses, findings and actions.
   **Print or save PDF** includes the aggregate results, curated findings and action
   plan and excludes raw comments and editing controls.
+
+### HR document templates and electronic signatures
+
+Directors and Super Admins can save reusable Google Docs master links under
+Documents & Signatures, create a draft for an employee with a named HR account,
+edit a separate working copy in Google Docs, and upload the exported PDF. The
+optional Google integration can copy a master and export the edited draft PDF
+from the portal. The Google editor opens in its own tab.
+
+For automatic copying and export, configure these server-only environment variables:
+
+- `HR_GOOGLE_SERVICE_ACCOUNT`: Google service account JSON (enable Drive API).
+- `HR_GOOGLE_DRAFT_FOLDER_ID`: ID of a restricted shared-drive folder that the
+  service account can create files in. Grant only authorised HR editors access.
+  Share the master documents with the service account. Do not use a public folder.
+
+Without these variables, the manual Google Docs copy and PDF upload workflow is
+available. Review the exact PDF snapshot before issuing. An authorised employer
+can optionally sign at issue; the employee downloads the original, consents,
+re-enters their individual portal password and signs by typing their full name.
+The final PDF appends an audit page documenting the original SHA-256 digest,
+authenticated signers, consent and UTC timestamps. The original, signed PDF
+and final digest are retained in the signing record, and a signed copy is filed
+in the existing employee files. This is a simple electronic signature workflow,
+not a certificate-backed qualified electronic signature. The portal does not
+email documents or automatically mark onboarding requirements complete.

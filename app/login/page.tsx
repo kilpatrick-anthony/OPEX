@@ -3,21 +3,27 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { signIn, signOut, useSession } from 'next-auth/react';
+import { getSession, signIn, signOut, useSession } from 'next-auth/react';
+import type { Session } from 'next-auth';
+import { normalizePortalAccess } from '@/lib/portalAccess';
 
-function afterLogin() {
+function afterLogin(user?: Session['user']) {
   const destination = new URLSearchParams(window.location.search).get('next');
   switch (destination) {
     case 'feedback': return '/staff/feedback';
     case 'feedbackInbox': return '/staff/feedback/inbox';
     case 'ideas': return '/staff/ideas';
     case 'ideasInbox': return '/staff/ideas/inbox';
-    default: return '/portal';
+    default: {
+      const portals = normalizePortalAccess(user?.portalAccess);
+      const personalAccount = user?.role === 'employee' || user?.role === 'field_team';
+      return personalAccount && portals.length === 1 && portals[0] === 'hr' ? '/hr' : '/portal';
+    }
   }
 }
 
 export default function LoginPage() {
-  const { status } = useSession();
+  const { status, data: session } = useSession();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,9 +38,9 @@ export default function LoginPage() {
       !forceLogoutPending &&
       !new URLSearchParams(window.location.search).has('forceLogout')
     ) {
-      router.replace(afterLogin());
+      router.replace(afterLogin(session?.user));
     }
-  }, [status, router, forceLogoutPending]);
+  }, [status, router, forceLogoutPending, session?.user]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -73,7 +79,8 @@ export default function LoginPage() {
       return;
     }
 
-    router.push(afterLogin());
+    const signedIn = await getSession().catch(() => null);
+    router.push(afterLogin(signedIn?.user));
   }
 
   return (

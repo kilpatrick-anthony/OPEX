@@ -40,7 +40,7 @@ export type AttendanceEntry = {
   source: string;
 };
 
-export function attendanceTotals(entries: AttendanceEntry[]) {
+export function attendanceTotals(entries: Pick<AttendanceEntry, 'kind' | 'status' | 'late_minutes' | 'scheduled_hours' | 'sick_pay'>[]) {
   const late = entries.filter(row => row.kind === 'punctuality' && row.status === 'verified' && Number(row.late_minutes) > 0);
   const sickness = entries.filter(row => row.kind === 'sickness');
   return {

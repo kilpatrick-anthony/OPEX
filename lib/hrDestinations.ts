@@ -6,6 +6,7 @@ const sections = {
   people: { label: 'People Overview', area: 'people' },
   profile: { label: 'My Profile', area: 'people' },
   skills: { label: 'Skills & Onboarding', area: 'people' },
+  documents: { label: 'Documents & Signatures', area: 'people' },
   handbook: { label: 'Shift Handbook', area: 'start' },
   compliance: { label: 'Monday Compliance', area: 'people' },
   attendance: { label: 'Attendance & Sick Leave', area: 'people' },
@@ -53,7 +54,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
     } else {
       items.push(destination('profile','/hr?view=profile',true));
     }
-    items.push(destination('skills','/hr/skills'));
+    items.push(destination('skills','/hr/skills'), destination('documents','/hr/documents'));
   }
 
   items.push(destination('handbook','/staff/handbook'), destination('help','/staff/help',true));

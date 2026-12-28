@@ -84,6 +84,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: {
       <label className="grid gap-1">Employee<select name="person" defaultValue={personId ?? ''} className="rounded-lg border border-slate-300 p-2"><option value="">All employees</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}{person.archived_at ? ' (archived)' : ''}</option>)}</select></label>
       <button className="hr-button">Apply filters</button>
     </form>
+    <Link href="/hr/workforce-inputs" className="hr-link text-sm">Enter approved weekly roster and holiday figures</Link>
     <p className="text-sm text-slate-600">Week {weekStart} to {weekEnd} · Month {month} · Calendar year {year}. Totals reflect entered records only. Missing reports and pending entries require review.</p>
     <div className="grid gap-3 md:grid-cols-3">{periods.map(([label, records]) => {
       const total = attendanceTotals(records);

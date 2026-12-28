@@ -24,6 +24,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   ],
   profile: [
     { title: 'View and update my profile', steps: [
+      'Open HR Dashboard for your personal holiday balance, attendance, service, shared training and documents awaiting signature. Holiday balances show the payroll cutoff, and incomplete or older figures are identified.',
       'Open My Profile for your personal information, training, reviews, files and goals.',
       'Use Personal details to update your contact information. Use Profile photo to upload or replace your picture.',
       'Use Acknowledge review or Mark ready for verification when those options appear on a record.',
@@ -35,6 +36,11 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Skills such as bowl building can carry across locations. Store inductions and other site-specific skills are recorded against a particular store.',
     ] },
   ],
+  documents: [{ title: 'Prepare and electronically sign staff paperwork', steps: [
+    'Directors can save a Google Docs master in the template library, select a staff member and prepare an individual draft. Open the copy in Google Docs to edit it.',
+    'Export a PDF from the working document or upload the edited PDF, then download and review the exact snapshot before issuing. Optionally sign for the employer.',
+    'Employees open Documents & Signatures, download and review the document, enter their full name and portal password, and confirm electronic consent. The completed PDF includes an audit page and is filed in the employee profile.',
+  ] }],
   handbook: [
     { title: 'Find a shift guide', steps: [
       'Open Shift Handbook. Search for a task or topic and expand the matching guide.',
@@ -54,6 +60,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Record the approved scheduled start and actual clock-in, or record a sick day with the correct legal employer, ordinary hours and certification status. Use Pending review until evidence is confirmed.',
       'Review weekly, monthly and annual totals. Use Correct entry or Exclude for errors. Record the actual absence date so a new calendar year starts a separate balance.',
       'Check the annual paid-day entitlement and approved payroll before classifying a day as paid. Do not enter medical diagnoses in the source field.',
+      'After reconciling the previous payroll week, open Weekly workforce figures from Attendance & Sick Leave or the HR Dashboard. Enter approved scheduled hours and accrued / remaining holiday balances from the tracker. The dashboard shows an absence rate when roster coverage is complete and reports holiday coverage separately.',
     ] },
   ],
   leavers: [

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor } from '@/lib/peopleDevelopmentDb';
+import { listDocumentIssues } from '@/lib/hrDocumentDb';
 import { dublinDate } from '@/lib/hrTypes';
 import { listHrRecords, getHrPerson } from '@/lib/hrAccess';
 import { getOnboardingLesson } from '@/lib/onboardingLessons';
@@ -39,12 +40,17 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
       ORDER BY s.closes` : [],
     ctx.hr && person ? listHrRecords({...ctx.hr, isDirector:false, stores:[]}, [person]) : [],
   ]);
+  const pendingDocuments = ctx.hr && person ? (await listDocumentIssues({...ctx.hr, isDirector:false, stores:[]})).filter(doc => doc.status === 'issued') : [];
   const active = records.filter(record => record.employee_visible && ['training','probation','review','goal'].includes(record.kind) &&
     !['complete','exempt','draft','published'].includes(record.status));
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
-      <Link href="/staff/ideas" className="hr-link text-sm">{t('Berry Good Ideas')}</Link>
+      <nav className="flex flex-wrap gap-4 text-sm">
+        {person && <Link href="/hr" className="hr-link">{t('My HR overview')}</Link>}
+        <Link href="/staff/ideas" className="hr-link">{t('Berry Good Ideas')}</Link>
+      </nav>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
+      {pendingDocuments.length > 0 && <section className="hr-panel"><h2 className="text-lg font-semibold">Documents awaiting your signature</h2><ul className="mt-2 space-y-2">{pendingDocuments.map(doc => <li key={doc.id}><Link className="hr-link" href={`/hr/documents?issue=${doc.id}#issue-${doc.id}`}>{doc.title}</Link></li>)}</ul></section>}
       <div className="grid gap-3 sm:grid-cols-3">
         {[[t('Shift tasks'),tasks.filter(t=>t.status!=='complete').length],[t('HR items'),active.length],[t('Surveys open'),surveys.length]].map(([label,count])=>
           <div className="hr-panel" key={label}><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-3xl font-semibold text-violet-950">{count}</p></div>)}
