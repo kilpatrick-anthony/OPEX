@@ -17,7 +17,7 @@ export type HrNavItem = {
   active?: boolean;
 };
 
-export function Navbar({ hrItems, staff = false, hrLocale }: { hrItems?: HrNavItem[]; staff?: boolean; hrLocale?: HrLocale } = {}) {
+export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false }: { hrItems?: HrNavItem[]; staff?: boolean; hrLocale?: HrLocale; pulsePending?: boolean } = {}) {
   const pathname = usePathname();
   const { user, logout } = useCurrentUser();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -127,6 +127,9 @@ export function Navbar({ hrItems, staff = false, hrLocale }: { hrItems?: HrNavIt
       <div className="container flex items-center justify-between py-3">
         {/* Logo */}
         <PlatformSwitcher current={hrItems ? (staff ? 'staff' : 'hr') : 'opex'} hrLocale={hrLocale} />
+        {pulsePending && <Link href="/hr/pulse" className="mx-2 flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25" aria-label={t('Weekly pulse question available')}>
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-300"/> {t('Team Pulse')}
+        </Link>}
 
         {/* Desktop nav */}
         <nav aria-label={navLabel} className="hidden md:flex flex-wrap items-center gap-1 text-sm">

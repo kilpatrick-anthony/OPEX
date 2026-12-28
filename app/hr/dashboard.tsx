@@ -6,6 +6,7 @@ import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { getWorkforceOverview } from '@/lib/hrWorkforceDb';
 import type { WorkforceSummary } from '@/lib/hrWorkforce';
 import { getMyHrOverview } from '@/lib/hrPersonalOverviewDb';
+import { PulseDashboard } from './pulse/pulseCard';
 
 const accents: Record<HrDestination['area'], string> = {
   start: 'border-l-violet-600 hover:bg-violet-50 focus-visible:ring-violet-600',
@@ -26,6 +27,7 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
     <HrNavigation />
     <main lang={locale} className="mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:py-9">
       <h1 className="mb-5 text-2xl font-semibold tracking-tight text-violet-950">{t('HR Dashboard')}</h1>
+      <PulseDashboard actor={actor}/>
       {personal && <PersonalOverview overview={personal}/>}
       {!personal && !actor.isDirector && <p className="mb-5 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
         Your personal HR figures will appear when your employee profile is linked. Contact HR if you need help.

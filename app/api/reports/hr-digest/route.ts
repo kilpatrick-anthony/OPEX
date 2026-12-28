@@ -1,6 +1,7 @@
 import { hrDatabase } from '@/lib/hrDb';
 import { dublinDate } from '@/lib/hrTypes';
 import { getTransport } from '@/lib/oakerTransport';
+import { ensureCurrentPulse } from '@/lib/hrPulseDb';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -8,6 +9,11 @@ export const maxDuration = 60;
 export async function GET(request: Request) {
   if (!process.env.CRON_SECRET || request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
     return Response.json({ error: 'Unauthorised' }, { status: 401 });
+  }
+  try {
+    await ensureCurrentPulse();
+  } catch {
+    console.error('Weekly pulse scheduling failed.');
   }
   if (process.env.HR_REMINDER_EMAILS !== 'true') return Response.json({ enabled: false });
   if (!process.env.NEXTAUTH_URL) return Response.json({ error: 'HR portal URL is missing' }, { status: 503 });

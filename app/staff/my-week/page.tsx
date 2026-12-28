@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor } from '@/lib/peopleDevelopmentDb';
 import { listDocumentIssues } from '@/lib/hrDocumentDb';
+import { getMyPulse } from '@/lib/hrPulseDb';
+import { PulseCard } from '@/app/hr/pulse/pulseCard';
 import { dublinDate } from '@/lib/hrTypes';
 import { listHrRecords, getHrPerson } from '@/lib/hrAccess';
 import { getOnboardingLesson } from '@/lib/onboardingLessons';
@@ -20,7 +22,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
   if (!ctx) redirect('/login');
   const sql = await developmentDatabase();
   const person = ctx.hr?.personId ? await getHrPerson(ctx.hr, ctx.hr.personId) : undefined;
-  const [tasks, notices, stores, surveys, records] = await Promise.all([
+  const [tasks, notices, stores, surveys, records, pulse] = await Promise.all([
     person ? sql`SELECT t.id,t.shift,t.title,t.status,t.lesson_key,t.quiz_passed_at,s.name AS location
       FROM hr_shift_tasks t LEFT JOIN stores s ON s.id=t.store_id WHERE t.person_id=${person.id}
       ORDER BY t.status='complete',t.shift,t.id` : [],
@@ -39,6 +41,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
         AND NOT EXISTS (SELECT 1 FROM hr_culture_participation p WHERE p.survey_id = s.id AND p.account_id = ${ctx.user.id})
       ORDER BY s.closes` : [],
     ctx.hr && person ? listHrRecords({...ctx.hr, isDirector:false, stores:[]}, [person]) : [],
+    getMyPulse(ctx.hr),
   ]);
   const pendingDocuments = ctx.hr && person ? (await listDocumentIssues({...ctx.hr, isDirector:false, stores:[]})).filter(doc => doc.status === 'issued') : [];
   const active = records.filter(record => record.employee_visible && ['training','probation','review','goal'].includes(record.kind) &&
@@ -50,6 +53,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
         <Link href="/staff/ideas" className="hr-link">{t('Berry Good Ideas')}</Link>
       </nav>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
+      <PulseCard pulse={pulse}/>
       {pendingDocuments.length > 0 && <section className="hr-panel"><h2 className="text-lg font-semibold">Documents awaiting your signature</h2><ul className="mt-2 space-y-2">{pendingDocuments.map(doc => <li key={doc.id}><Link className="hr-link" href={`/hr/documents?issue=${doc.id}#issue-${doc.id}`}>{doc.title}</Link></li>)}</ul></section>}
       <div className="grid gap-3 sm:grid-cols-3">
         {[[t('Shift tasks'),tasks.filter(t=>t.status!=='complete').length],[t('HR items'),active.length],[t('Surveys open'),surveys.length]].map(([label,count])=>

@@ -12,6 +12,7 @@ const sections = {
   attendance: { label: 'Attendance & Sick Leave', area: 'people' },
   leavers: { label: 'Leaver Checklists', area: 'people' },
   surveys: { label: 'Workplace Surveys', area: 'voice' },
+  pulse: { label: 'Team Pulse', area: 'voice' },
   feedback: { label: 'Anonymous Feedback', area: 'voice' },
   ideas: { label: 'Berry Good Ideas', area: 'voice' },
   updates: { label: 'You Said, We Did', area: 'voice' },
@@ -55,6 +56,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
       items.push(destination('profile','/hr?view=profile',true));
     }
     items.push(destination('skills','/hr/skills'), destination('documents','/hr/documents'));
+    if (actor.personId || overview) items.push(destination('pulse','/hr/pulse'));
   }
 
   items.push(destination('handbook','/staff/handbook'), destination('help','/staff/help',true));

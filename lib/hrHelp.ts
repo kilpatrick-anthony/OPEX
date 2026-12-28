@@ -77,6 +77,11 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Submit once. Leadership receives grouped results after the survey closes if at least five people respond.',
     ] },
   ],
+  pulse: [{ title: 'Answer the weekly pulse and review morale trends', steps: [
+    'Open HR Dashboard, My Week or Team Pulse. Tap one of the five ratings to answer the weekly question once. Participation is optional.',
+    'Store Leads see closed-week results for their assigned stores and Directors see company-wide and store results. Groups with fewer than five responses are hidden. Scores are stored as aggregates.',
+    'Directors can enable or pause future weekly questions and edit the question list under Weekly scheduling. Use the same question to compare changes directly.',
+  ] }],
   feedback: [
     { title: 'Send anonymous feedback to the directors', steps: [
       'Open Anonymous Feedback and write your message in Your feedback.',
