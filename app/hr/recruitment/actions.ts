@@ -28,7 +28,7 @@ export async function savePosting(previous: string, form: FormData): Promise<str
   if (link && (link.length > 2048 || !validApplicationLink(link))) return 'Use an HTTPS application link.';
   if (closing && !isDate(closing)) return 'Choose a valid closing date.';
   if (state === 'published') {
-    if (!location || !employer || !link) return 'Add the location, employer and application link before publishing.';
+    if (!location || !employer) return 'Add the location and employer before publishing.';
     if (closing && closing < dublinDate()) return 'Choose a closing date today or later.';
   }
   const sql = await recruitmentDb();
