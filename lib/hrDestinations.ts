@@ -1,6 +1,7 @@
 import type { HrActor } from '@/lib/hrAccess';
 
 const sections = {
+  recruitment: { label: 'Recruitment', area: 'people' },
   dashboard: { label: 'HR Dashboard', area: 'start' },
   week: { label: 'My Week', area: 'start' },
   people: { label: 'People Overview', area: 'people' },
@@ -72,7 +73,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
     items.push(destination('compliance','/hr/compliance'), destination('leavers','/hr/leavers'));
   }
 
-  if (actor?.isDirector) items.push(destination('attendance','/hr/attendance'));
+  if (actor?.isDirector) items.push(destination('recruitment','/hr/recruitment'), destination('attendance','/hr/attendance'));
 
   items.push(
     destination('surveys','/staff/culture'),

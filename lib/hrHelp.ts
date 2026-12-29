@@ -3,6 +3,15 @@ import type { HrDestinationKey } from '@/lib/hrDestinations';
 export type HrHelpTopic = { title: string; steps: string[] };
 
 export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrHelpTopic[]> = {
+  recruitment: [
+    { title: 'Create and advertise a vacancy', steps: [
+      'Save a job description, then select Use for new vacancy to make an independent copy.',
+      'Enter the employer and location. Leave the external link blank for the built-in CV form, or supply an external application link.',
+      'Save a draft or publish to the public board. Open Applicants beside a vacancy to enter referrals and applications from other sites.',
+      'Select an applicant to record an interview date, notes and offer terms. Save Accepted before a super admin confirms the store and start date to create a profile.',
+      'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
+    ] },
+  ],
   week: [
     { title: 'Find my tasks, training and notices', steps: [
       'Open My Week and check Your next steps for shift tasks, HR items and open surveys.',
