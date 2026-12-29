@@ -18,6 +18,8 @@ export type Posting = Vacancy & {
   revision: number;
 };
 
+export const stages = ['New', 'Shortlisted', 'Interview', 'Offer', 'Accepted', 'Declined', 'Withdrawn', 'Unsuccessful'] as const;
+
 let ready: Promise<unknown> | undefined;
 export async function recruitmentDb() {
   const sql = await hrDatabase();
@@ -37,6 +39,20 @@ export async function recruitmentDb() {
       updated_at timestamptz NOT NULL DEFAULT now(),
       updated_by integer NOT NULL
     )`,
+    sql`CREATE TABLE IF NOT EXISTS hr_applications (
+      id uuid PRIMARY KEY,
+      vacancy uuid NOT NULL REFERENCES hr_vacancies(id),
+      name text NOT NULL, email text NOT NULL, phone text NOT NULL,
+      cv bytea NOT NULL, source text NOT NULL,
+      stage text NOT NULL DEFAULT 'New',
+      interview timestamp, offer text NOT NULL DEFAULT '', notes text NOT NULL DEFAULT '',
+      person_id integer UNIQUE REFERENCES hr_people(id),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      changed_at timestamptz NOT NULL DEFAULT now(),
+      changed_by integer, revision integer NOT NULL DEFAULT 1,
+      UNIQUE(vacancy,email)
+    )`,
+    sql`CREATE INDEX IF NOT EXISTS hr_application_dates ON hr_applications(created_at)`,
   ]).catch(error => { ready = undefined; throw error; });
   await ready;
   return sql;
