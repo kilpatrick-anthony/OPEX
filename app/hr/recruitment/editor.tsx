@@ -21,7 +21,7 @@ export function Editor({ posting, template, copy, id }: {
   posting?: Posting; template: boolean; copy: boolean; id: string;
 }) {
   const [error, action] = useFormState(savePosting, '');
-  return <form action={action} className="hr-form hr-panel">
+  return <form action={action} className="hr-form hr-panel [&>*]:col-span-full">
     <input type="hidden" name="id" value={id}/>
     <input type="hidden" name="revision" value={copy ? 0 : posting?.revision ?? 0}/>
     <label>Job title<input required name="title" defaultValue={posting?.title} maxLength={120}/></label>
