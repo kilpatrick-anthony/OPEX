@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
@@ -8,8 +8,10 @@ import { canAccess, ROLE_LABELS } from '@/lib/mockUsers';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 import { HrLanguagePicker } from '@/components/HrLanguagePicker';
 import { translateHrNavigation, type HrLocale } from '@/lib/hrLocale';
+import { hrAreas } from '@/lib/hrDestinations';
 
 export type HrNavItem = {
+  area?: keyof typeof hrAreas;
   href: string;
   label: string;
   primary?: boolean;
@@ -171,24 +173,28 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
 
               {desktopMoreOpen ? (
                 <div role={hrItems ? undefined : "menu"} className="absolute right-0 top-full mt-2 max-h-[70vh] w-60 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-                  {moreNavItems.map((item) => {
+                  {moreNavItems.map((item, index) => {
                     const active = isActive(item);
                     return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        role={hrItems ? undefined : "menuitem"}
-                        aria-current={hrItems && active ? 'page' : undefined}
-                        onClick={hrItems ? closeMenus : undefined}
-                        className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active ? 'bg-sky-50 text-sky-700' : 'text-slate-700 hover:bg-slate-50'}`}
-                      >
-                        {t(item.label)}
-                        {item.href === '/account' && unreadCount > 0 ? (
-                          <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
-                            {Math.min(unreadCount, 99)}
-                          </span>
-                        ) : null}
-                      </Link>
+                      <Fragment key={item.href}>
+                        {item.area && item.area !== moreNavItems[index - 1]?.area && (
+                          <h3 className="px-3 pb-1 pt-3 text-xs font-semibold text-violet-800">{t(hrAreas[item.area])}</h3>
+                        )}
+                        <Link
+                          href={item.href}
+                          role={hrItems ? undefined : "menuitem"}
+                          aria-current={hrItems && active ? 'page' : undefined}
+                          onClick={hrItems ? closeMenus : undefined}
+                          className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${active ? 'bg-sky-50 text-sky-700' : 'text-slate-700 hover:bg-slate-50'}`}
+                        >
+                          {t(item.label)}
+                          {item.href === '/account' && unreadCount > 0 ? (
+                            <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                              {Math.min(unreadCount, 99)}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </Fragment>
                     );
                   })}
                 </div>
@@ -255,18 +261,23 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
           )}
           {/* Nav links */}
           <nav aria-label={navLabel} className="flex flex-col px-3 pt-2">
-            {navItems.map((item) => {
+            {navItems.map((item, index) => {
               const active = isActive(item);
               return (
-                <Link key={item.href} href={item.href} aria-current={hrItems && active ? 'page' : undefined} onClick={hrItems ? closeMenus : undefined}
-                  className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all ${active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
-                  {t(item.label)}
-                  {item.href === '/account' && unreadCount > 0 ? (
-                    <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
-                      {Math.min(unreadCount, 99)}
-                    </span>
-                  ) : null}
-                </Link>
+                <Fragment key={item.href}>
+                  {item.area && item.area !== navItems[index - 1]?.area && (
+                    <h3 className="px-3 pb-1 pt-3 text-xs font-semibold text-white/70">{t(hrAreas[item.area])}</h3>
+                  )}
+                  <Link href={item.href} aria-current={hrItems && active ? 'page' : undefined} onClick={hrItems ? closeMenus : undefined}
+                    className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-medium transition-all ${active ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
+                    {t(item.label)}
+                    {item.href === '/account' && unreadCount > 0 ? (
+                      <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                        {Math.min(unreadCount, 99)}
+                      </span>
+                    ) : null}
+                  </Link>
+                </Fragment>
               );
             })}
           </nav>
