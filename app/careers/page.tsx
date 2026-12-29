@@ -21,7 +21,7 @@ export default async function Careers({ searchParams }: { searchParams: { embed?
           <summary className="cursor-pointer font-semibold text-violet-900">Job description</summary>
           <p className="mt-4 whitespace-pre-wrap leading-7">{role.description}</p>
         </details>
-        <a href={role.apply_url} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-violet-950 px-5 py-3 font-semibold text-white">Apply now</a>
+        <a href={role.apply_url || '/careers/apply?job=' + role.id} target="_blank" rel="noopener noreferrer" className="inline-block rounded-full bg-violet-950 px-5 py-3 font-semibold text-white">Apply now</a>
       </article>)}
       {searchParams.job && <a className="block text-violet-900 underline" href="/careers">All vacancies</a>}
     </div>
