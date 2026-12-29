@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getSession, signIn, signOut, useSession } from 'next-auth/react';
 import type { Session } from 'next-auth';
+import { Wordmark, useCompany } from '@/components/Workspace';
 import { normalizePortalAccess } from '@/lib/portalAccess';
 
 function afterLogin(user?: Session['user']) {
@@ -23,6 +24,7 @@ function afterLogin(user?: Session['user']) {
 }
 
 export default function LoginPage() {
+  const company = useCompany();
   const { status, data: session } = useSession();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -84,23 +86,23 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[100svh] items-center justify-center px-4 py-6 sm:py-12" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 60%, #3a1750 100%)' }}>
+    <div className="flex min-h-[100svh] items-center justify-center px-4 py-6 sm:py-12" style={{ background: 'var(--brand-fill)' }}>
       <div className="w-full max-w-lg">
         <div className="mb-5 text-center">
-          <img src="/oakberry-logo.png" alt="OAKBERRY" className="mx-auto h-14 w-auto drop-shadow-lg md:h-20" />
-          <p className="mt-3 text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>OAKBERRY Internal Portal</p>
+          <span className="text-white"><Wordmark/></span>
+          <p className="mt-3 text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>{company.name} Internal Portal</p>
         </div>
 
         <div className="mb-6 rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
           <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: 'linear-gradient(135deg, #4a1f60, #6d2f8e)' }}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: 'var(--brand-fill)' }}>
               <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
               </svg>
             </div>
             <div>
               <h2 className="text-lg font-semibold leading-tight text-slate-900">Sign in</h2>
-              <p className="text-xs text-slate-400">Access the OAKBERRY Internal Portal</p>
+              <p className="text-xs text-slate-400">Access the {company.name} Internal Portal</p>
             </div>
           </div>
 
@@ -158,7 +160,7 @@ export default function LoginPage() {
               type="submit"
               disabled={submitting}
               className="w-full rounded-full px-7 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ background: 'linear-gradient(135deg, #4a1f60, #6d2f8e)' }}
+              style={{ background: 'var(--brand-fill)' }}
             >
               {submitting ? 'Signing in...' : 'Sign In'}
             </button>

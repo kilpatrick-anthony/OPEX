@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
 import { ROLE_LABELS } from '@/lib/mockUsers';
+import { MobileDock } from './Workspace';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 
 export function OakerNavbar() {
@@ -28,12 +29,13 @@ export function OakerNavbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 52%, #3a1750 100%)' }}>
+    <>
+    <header className="brand-bar sticky top-0 z-50">
       <div className="h-[2px] w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)' }} />
       <div className="container flex items-center justify-between py-3">
         <PlatformSwitcher current="oaker" />
 
-        <nav className="hidden md:flex flex-wrap items-center gap-1 text-sm">
+        <nav className="hidden xl:flex flex-wrap items-center gap-1 text-sm">
           {navItems.map((item) => {
             const active = item.exact ? pathname === item.activePath : pathname === item.activePath || pathname.startsWith(item.activePath + '/');
             return (
@@ -47,7 +49,7 @@ export function OakerNavbar() {
         </nav>
 
         {user && (
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden xl:flex items-center gap-2">
             <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
               style={{ background: 'rgba(255,255,255,0.25)', border: '1px solid rgba(255,255,255,0.2)' }}>
               {user.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
@@ -62,7 +64,7 @@ export function OakerNavbar() {
 
         <button
           type="button"
-          className="md:hidden flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
+          className="xl:hidden flex shrink-0 h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
         >
@@ -79,7 +81,7 @@ export function OakerNavbar() {
       </div>
 
       {menuOpen && (
-        <div className="md:hidden border-t border-white/10 pb-4">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto xl:hidden border-t border-white/10 pb-4">
           {user && (
             <div className="flex items-center gap-3 px-5 py-3 border-b border-white/10">
               <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
@@ -119,12 +121,14 @@ export function OakerNavbar() {
       <div className="h-[1px]" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent)' }} />
 
       {user && (
-        <div className="hidden md:flex container items-center justify-end gap-1.5 py-1 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
+        <div className="hidden xl:flex container items-center justify-end gap-1.5 py-1 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
           <span style={{ color: 'rgba(255,255,255,0.75)' }}>{user.name}</span>
           <span>·</span>
           <span>{user.role === 'store_staff' ? 'Store' : (user.title || ROLE_LABELS[user.role])}</span>
         </div>
       )}
     </header>
+    <MobileDock/>
+    </>
   );
 }

@@ -1,0 +1,43 @@
+import 'server-only';
+import { cache } from 'react';
+import { neon } from '@neondatabase/serverless';
+import { defaults, parseCompany, type Company } from './company';
+
+const scope = process.env.VERCEL_ENV === 'preview'
+  ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
+  : process.env.VERCEL_ENV || 'development';
+
+let ready: Promise<unknown> | undefined;
+
+async function database() {
+  const sql = neon(process.env.DATABASE_URL!);
+  ready ??= sql`CREATE TABLE IF NOT EXISTS portal_company (
+    scope text PRIMARY KEY, settings jsonb NOT NULL, revision integer NOT NULL
+  )`.catch(error => {
+    ready = undefined;
+    throw error;
+  });
+  await ready;
+  return sql;
+}
+
+export const getCompany = cache(async () => {
+  try {
+    const sql = await database();
+    const [row] = await sql`SELECT settings, revision FROM portal_company WHERE scope = ${scope}`;
+    return { company: parseCompany(row?.settings || {}) ?? defaults, revision: Number(row?.revision ?? 0) };
+  } catch {
+    return { company: defaults, revision: -1 };
+  }
+});
+
+export async function saveCompany(company: Company, revision: number) {
+  const sql = await database();
+  const data = JSON.stringify(company);
+  const rows = revision === 0
+    ? await sql`INSERT INTO portal_company VALUES (${scope}, ${data}::jsonb, 1)
+        ON CONFLICT DO NOTHING RETURNING revision`
+    : await sql`UPDATE portal_company SET settings = ${data}::jsonb, revision = revision + 1
+        WHERE scope = ${scope} AND revision = ${revision} RETURNING revision`;
+  return rows.length === 1;
+}
