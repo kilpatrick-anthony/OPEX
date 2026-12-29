@@ -39,6 +39,7 @@ export default async function Recruitment({ searchParams: q }: {
     <div className="flex flex-wrap items-center gap-4 text-sm">
       <Link className="hr-button" href={home + '?create=job'}>New vacancy</Link>
       <Link className="hr-link" href={home + '?create=template'}>New description</Link>
+      <Link className="hr-link" href={home + '/applicants'}>Applicants</Link>
       <a className="hr-link sm:ml-auto" target="_blank" rel="noopener" href="/careers">View public board ↗</a>
     </div>
     <nav aria-label="Recruitment" className="flex flex-wrap gap-2">
@@ -56,6 +57,7 @@ export default async function Recruitment({ searchParams: q }: {
       <div className="flex flex-wrap gap-4 text-sm">
         <Link className="hr-link" href={home + '?edit=' + job.id}>{view === 'published' ? 'Edit or close' : 'Edit'}</Link>
         <Link className="hr-link" href={home + '?copy=' + job.id}>Use for new vacancy</Link>
+        {view !== 'template' && <Link className="hr-link" href={home + '/applicants?job=' + job.id}>Applicants</Link>}
         {view === 'published' && <a className="hr-link" href={'/careers?job=' + job.id} target="_blank" rel="noopener">View public advert ↗</a>}
       </div>
       <details>
