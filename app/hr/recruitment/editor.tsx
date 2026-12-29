@@ -33,7 +33,7 @@ export function Editor({ posting, template, copy, id }: {
     </div>}
     <label>Job description<textarea required name="description" rows={12} maxLength={15000}
       placeholder="Describe the role, responsibilities, experience and benefits." defaultValue={posting?.description}/></label>
-    {!template && <label>Application link (HTTPS)<input name="apply_url" type="url" maxLength={2048}
+    {!template && <label>External application link (optional). Leave blank to collect CVs here.<input name="apply_url" type="url" maxLength={2048}
       placeholder="https://…" defaultValue={copy ? '' : posting?.apply_url}/></label>}
     {error && <p role="alert" className="text-red-800">{error}</p>}
     <Controls template={template} live={!copy && posting?.state === 'published'}/>
