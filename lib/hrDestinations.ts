@@ -1,10 +1,11 @@
 import type { HrActor } from '@/lib/hrAccess';
 
 const sections = {
+  recruitment: { label: 'Recruitment', area: 'people' },
   dashboard: { label: 'HR Dashboard', area: 'start' },
   week: { label: 'My Week', area: 'start' },
   people: { label: 'People Overview', area: 'people' },
-  profile: { label: 'My Profile', area: 'people' },
+  profile: { label: 'My Profile', area: 'start' },
   skills: { label: 'Skills & Onboarding', area: 'people' },
   documents: { label: 'Documents & Signatures', area: 'people' },
   handbook: { label: 'Shift Handbook', area: 'start' },
@@ -23,6 +24,13 @@ const sections = {
   access: { label: 'People & Access', area: 'management' },
   help: { label: 'Help', area: 'start' },
   platforms: { label: 'All Platforms', area: 'start' },
+} as const;
+
+export const hrAreas = {
+  start: 'My workspace',
+  people: 'People & records',
+  voice: 'Surveys & feedback',
+  management: 'Administration',
 } as const;
 
 export type HrDestinationKey = keyof typeof sections;
@@ -65,7 +73,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
     items.push(destination('compliance','/hr/compliance'), destination('leavers','/hr/leavers'));
   }
 
-  if (actor?.isDirector) items.push(destination('attendance','/hr/attendance'));
+  if (actor?.isDirector) items.push(destination('recruitment','/hr/recruitment'), destination('attendance','/hr/attendance'));
 
   items.push(
     destination('surveys','/staff/culture'),
@@ -85,7 +93,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
   }
   if (actor?.isAdmin) items.push(destination('access','/admin/people'));
   items.push(destination('platforms','/portal'));
-  return items;
+  return Object.keys(hrAreas).flatMap(area => items.filter(item => item.area === area));
 }
 
 export function hrLandingView(query: {

@@ -26,6 +26,13 @@ export function makeHrTranslator(rows: readonly TranslationRow[]) {
 }
 
 export const hrNavigationMessages = [
+  ['Recruitment', 'Earcaíocht', 'Recrutamento', 'Recrutement', 'Selección de personal', 'Personalgewinnung'],
+  ['Staff and turnover by store', 'Foireann agus láimhdeachas foirne de réir siopa', 'Equipe e rotatividade por loja', 'Effectifs et rotation par magasin', 'Plantilla y rotación por tienda', 'Personal und Fluktuation je Filiale'],
+  ['Attendance, training and leave by store', 'Tinreamh, oiliúint agus saoire de réir siopa', 'Frequência, treinamento e férias por loja', 'Présence, formation et congés par magasin', 'Asistencia, formación y permisos por tienda', 'Anwesenheit, Schulungen und Urlaub je Filiale'],
+  ['My workspace', 'Mo spás oibre', 'Meu espaço de trabalho', 'Mon espace', 'Mi espacio', 'Mein Arbeitsbereich'],
+  ['People & records', 'Foireann agus taifid', 'Pessoas e registros', 'Personnel et dossiers', 'Personal y registros', 'Team und Unterlagen'],
+  ['Surveys & feedback', 'Suirbhéanna agus aiseolas', 'Pesquisas e feedback', 'Sondages et avis', 'Encuestas y comentarios', 'Umfragen und Feedback'],
+  ['Administration', 'Riarachán', 'Administração', 'Administration', 'Administración', 'Verwaltung'],
   ['Language', 'Teanga', 'Idioma', 'Langue', 'Idioma', 'Sprache'],
   ['HR Dashboard', 'Deais Acmhainní Daonna', 'Painel de RH', 'Tableau de bord RH', 'Panel de RR. HH.', 'HR-Übersicht'],
   ['Help', 'Cabhair', 'Ajuda', 'Aide', 'Ayuda', 'Hilfe'],
