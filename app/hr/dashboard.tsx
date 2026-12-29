@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { HrNavigation } from '@/components/HrNavigation';
-import { hrDestinations, type HrDestination } from '@/lib/hrDestinations';
+import { hrAreas, hrDestinations, type HrDestination } from '@/lib/hrDestinations';
 import type { HrActor } from '@/lib/hrAccess';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { getWorkforceOverview } from '@/lib/hrWorkforceDb';
@@ -8,12 +8,39 @@ import type { WorkforceSummary } from '@/lib/hrWorkforce';
 import { getMyHrOverview } from '@/lib/hrPersonalOverviewDb';
 import { PulseDashboard } from './pulse/pulseCard';
 
-const accents: Record<HrDestination['area'], string> = {
-  start: 'border-l-violet-600 hover:bg-violet-50 focus-visible:ring-violet-600',
-  people: 'border-l-emerald-600 hover:bg-emerald-50 focus-visible:ring-emerald-600',
-  voice: 'border-l-rose-500 hover:bg-rose-50 focus-visible:ring-rose-600',
-  management: 'border-l-sky-600 hover:bg-sky-50 focus-visible:ring-sky-600',
+const accents = {
+  start: 'bg-violet-100 text-violet-950',
+  people: 'bg-emerald-50 text-emerald-950',
+  voice: 'bg-rose-50 text-rose-950',
+  management: 'bg-sky-50 text-sky-950',
 };
+
+function HrTools({ items }: { items: HrDestination[] }) {
+  const t = getHrText();
+  const areas = Object.keys(hrAreas) as HrDestination['area'][];
+  const groups = areas.map(area => ({
+    area, links: items.filter(item => item.area === area),
+  })).filter(group => group.links.length);
+  const columns = groups.length === 4 ? 'xl:grid-cols-4' : groups.length === 3 ? 'lg:grid-cols-3' : '';
+
+  return <nav aria-label={t('HR navigation')} className={`mb-6 grid gap-4 sm:grid-cols-2 ${columns}`}>
+    {groups.map(({ area, links }) => (
+      <section key={area} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <h2 className={`px-4 py-3 font-semibold ${accents[area]}`}>{t(hrAreas[area])}</h2>
+        <ul className="divide-y divide-slate-100">
+          {links.map(item => (
+            <li key={item.key}>
+              <Link href={item.href} className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-violet-50 hover:text-violet-900 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-600">
+                <span className="break-words">{t(item.label)}</span>
+                <span aria-hidden="true" className="text-violet-700">→</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </nav>;
+}
 
 export async function HrDashboard({ role, actor }: { role: string; actor: HrActor }) {
   const locale = getHrLocale();
@@ -27,21 +54,15 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
     <HrNavigation />
     <main lang={locale} className="mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:py-9">
       <h1 className="mb-5 text-2xl font-semibold tracking-tight text-violet-950">{t('HR Dashboard')}</h1>
+      {workforce && <WorkforceSummaryCards workforce={workforce} director={actor.isDirector} />}
+      {!workforce && personal && <PersonalOverview overview={personal}/>}
+      <HrTools items={tiles} />
       <PulseDashboard actor={actor}/>
-      {personal && <PersonalOverview overview={personal}/>}
+      {workforce && <WorkforceDetails workforce={workforce} director={actor.isDirector} />}
+      {workforce && personal && <PersonalOverview overview={personal}/>}
       {!personal && !actor.isDirector && <p className="mb-5 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
         Your personal HR figures will appear when your employee profile is linked. Contact HR if you need help.
       </p>}
-      {workforce && <WorkforceOverview workforce={workforce} director={actor.isDirector} />}
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {tiles.map((tile) => <li key={tile.key}>
-          <Link href={tile.href}
-            className={`group flex min-h-24 h-full items-center justify-between gap-3 rounded-xl border border-slate-200 border-l-4 bg-white px-5 py-5 text-base font-semibold leading-snug text-violet-950 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${accents[tile.area]}`}>
-            <span>{t(tile.label)}</span>
-            <span aria-hidden="true" className="shrink-0 text-lg text-violet-700">→</span>
-          </Link>
-        </li>)}
-      </ul>
     </main>
   </div>;
 }
@@ -112,11 +133,13 @@ function turnoverLabel(summary: WorkforceSummary) {
   return summary.turnover === null ? '—' : `${summary.turnover.toFixed(1)}%`;
 }
 
-function WorkforceOverview({ workforce, director }: {
+type WorkforceProps = {
   workforce: Awaited<ReturnType<typeof getWorkforceOverview>>;
   director: boolean;
-}) {
-  const { total, locations, week } = workforce;
+};
+
+function WorkforceSummaryCards({ workforce, director }: WorkforceProps) {
+  const { total } = workforce;
   const cards = [
     { label: 'Active staff', value: total.active, detail: `${total.upcomingStarters} starting in the next 30 days`, href: '/hr?view=people' },
     { label: 'Rolling 12-month turnover', value: turnoverLabel(total), detail: total.incompleteHistory
@@ -139,7 +162,15 @@ function WorkforceOverview({ workforce, director }: {
         <p className="mt-1 text-xs leading-relaxed text-slate-500">{card.detail}</p>
       </Link>)}
     </div>
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+  </section>;
+}
+
+function WorkforceDetails({ workforce, director }: WorkforceProps) {
+  const t = getHrText();
+  const { total, locations, week } = workforce;
+  return <section className="mb-7 space-y-3">
+    <details className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-violet-950 hover:bg-violet-50">{t('Staff and turnover by store')}</summary>
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead className="bg-violet-50 text-xs font-semibold text-violet-950">
@@ -173,7 +204,7 @@ function WorkforceOverview({ workforce, director }: {
         Store turnover uses the recorded home store, so historical transfers can affect it.
         A dash indicates missing employment history or no headcount for calculation.
       </p>
-    </div>
+    </details>
     <div className="flex flex-wrap items-baseline justify-between gap-2 pt-3">
       <h3 className="text-base font-semibold text-violet-950">Attendance, retention & leave</h3>
       <span className="text-xs text-slate-500">Payroll week {shortDate(week.weekStart)} – {shortDate(week.weekEnd)}</span>
@@ -192,7 +223,8 @@ function WorkforceOverview({ workforce, director }: {
         detail={`${holiday(total, 'holidayAccrued')} accrued · ${total.holidayCovered}/${total.active} balances recorded`}
         href={director ? '/hr/workforce-inputs' : undefined}/>
     </div>
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <details className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-violet-950 hover:bg-violet-50">{t('Attendance, training and leave by store')}</summary>
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead className="bg-violet-50 text-xs font-semibold text-violet-950">
@@ -226,7 +258,7 @@ function WorkforceOverview({ workforce, director }: {
         <p>Average service uses known start dates. Compliance requires current core records (employment contract, handbook, identity, fitness to work, HACCP Level 2 and allergens), plus applicable recorded requirements and permissions. Explicit exemptions count as satisfied. Holiday totals show recorded approved balances for active staff at the displayed payroll cutoff, including partial coverage.</p>
         {director && <Link className="font-semibold text-violet-800 hover:underline" href="/hr/workforce-inputs">Enter or correct approved roster and holiday figures</Link>}
       </div>
-    </div>
+    </details>
   </section>;
 }
 
