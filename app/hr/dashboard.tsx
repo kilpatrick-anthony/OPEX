@@ -1,3 +1,4 @@
+import { assignments } from '@/lib/hrAcademy';
 import { personalNotices } from '@/lib/hrAnnouncements';
 import { inbox } from '@/lib/hrInbox';
 import Link from 'next/link';
@@ -17,12 +18,13 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
   const locale = getHrLocale();
   const t = getHrText(locale);
   const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
-  const [{company}, personal, workforce, queue, notices] = await Promise.all([
+  const [{company}, personal, workforce, queue, notices, training] = await Promise.all([
     getCompany(),
     getMyHrOverview(),
     actor.isDirector || actor.stores.length ? getWorkforceOverview(actor) : null,
     inbox(actor),
     personalNotices(actor, true),
+    assignments(actor, true),
   ]);
   const unread = queue.updates.length + notices.length;
   const required = notices.filter(n => n.required).length;
@@ -36,6 +38,10 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
           <Link className="brand-bar rounded-xl px-4 py-3 text-sm font-semibold" href="/staff/my-week">{t('My Week')} →</Link>
         </div>
       </div>
+      {training.length > 0 && <Link href="/hr/inbox#training" className="workspace-card mb-4 flex flex-wrap justify-between gap-2 p-4 font-semibold">
+        <span>Training Academy →</span>
+        <span>{training.filter(r => r.own).length} for you{(actor.isDirector || actor.stores.length > 0) && ` · ${training.filter(r => !r.own).length} for your team`}</span>
+      </Link>}
       {(queue.reviews > 0 || unread > 0) && (
         <Link href="/hr/inbox" className="workspace-card mb-5 flex flex-wrap items-center justify-between gap-2 p-4 font-semibold">
           <span>Inbox →</span>

@@ -13,6 +13,12 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  academy: [
+    { title: 'Complete training and renew certificates', steps: [
+      'Open My courses, read the lesson and answer every quiz question correctly. Retry if needed.',
+      'Download the internal PDF under Certificates. Return to the course when your renewal appears in the inbox 30 days before expiry.',
+    ] },
+  ],
   announcements: [
     { title: 'Read or publish a notice', steps: [
       'Open an announcement from Inbox. Tick the confirmation box on required notices and choose Confirm reading.',
@@ -216,6 +222,10 @@ export const manageOnboardingHelp: HrHelpTopic = {
 };
 
 export const editorHelp: Partial<Record<HrDestinationKey, HrHelpTopic>> = {
+  academy: { title: 'Set up training', steps: [
+    'Choose Create a course under Assign training. Select a lesson, renewal interval and up to five questions with three options each.',
+    'Expand a course, choose a due date and staff, then check Team progress. Archive superseded courses to stop their reminders.',
+  ] },
   week: {
     title: 'Publish a store notice and check read receipts',
     steps: [

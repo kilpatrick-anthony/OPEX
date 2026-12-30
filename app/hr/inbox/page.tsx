@@ -1,3 +1,4 @@
+import { assignments } from '@/lib/hrAcademy';
 import { personalNotices } from '@/lib/hrAnnouncements';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -102,9 +103,10 @@ export default async function Inbox({
       </StaffInputShell>
     );
   }
-  const [{ runs, roster, threads, updates, reviews }, notices] = await Promise.all([
+  const [{ runs, roster, threads, updates, reviews }, notices, training] = await Promise.all([
     inbox(actor),
     personalNotices(actor, true),
+    assignments(actor, true),
   ]);
   const unread = updates.length + notices.length;
   const management = actor.isDirector || actor.stores.length > 0;
@@ -121,6 +123,23 @@ export default async function Inbox({
       }
     >
       {message}
+      {training.length > 0 && (
+        <section id="training" className="hr-panel grid gap-3 scroll-mt-32">
+          <h2 className="text-xl font-semibold">Training reminders</h2>
+          {training
+            .filter((r) => r.own)
+            .map((r) => (
+              <Link className="hr-link py-2" key={r.id} href={'/hr/academy?id=' + r.id + '#course-' + r.id}>
+                {r.title} · {r.completed ? 'Renew by' : 'Due'} {r.deadline} →
+              </Link>
+            ))}
+          {training.some((r) => !r.own) && (
+            <Link className="hr-link py-2" href="/hr/academy#team">
+              Review team assignments and renewals ({training.filter((r) => !r.own).length}) →
+            </Link>
+          )}
+        </section>
+      )}
       {notices.length > 0 && (
         <section className="hr-panel grid gap-3">
           <h2 className="text-xl font-semibold">Staff announcements</h2>
