@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { randomUUID } from 'crypto';
@@ -8,7 +9,10 @@ import { dublinDate } from '@/lib/hrTypes';
 import { Editor } from './editor';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Recruitment | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Recruitment | ' + company.name };
+}
 
 const tabs = { published: 'Open roles', draft: 'Drafts', template: 'Job descriptions', closed: 'Closed' };
 const home = '/hr/recruitment';
@@ -34,8 +38,9 @@ export default async function Recruitment({ searchParams: q }: {
   }
   const view = Object.keys(tabs).find(key => key === q.view) ?? 'published';
   const visible = jobs.filter(job => status(job) === view);
-  const board = new URL('/careers', process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || 'https://internal.oakberry.ie').href;
-  return <StaffInputShell title="Recruitment" description="Manage job descriptions and vacancies across OAKBERRY Ireland.">
+  const base = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL;
+  const board = base && new URL('/careers', base).href;
+  return <StaffInputShell title="Recruitment" description="Manage job descriptions and vacancies for your company.">
     <div className="flex flex-wrap items-center gap-4 text-sm">
       <Link className="hr-button" href={home + '?create=job'}>New vacancy</Link>
       <Link className="hr-link" href={home + '?create=template'}>New description</Link>
@@ -68,10 +73,10 @@ export default async function Recruitment({ searchParams: q }: {
       </details>
     </article>)}
     <details className="hr-panel text-sm">
-      <summary className="cursor-pointer font-semibold">Connect the board to OAKBERRY.ie</summary>
-      <p className="my-3">Add this HTML once to the Vacancies section of <a className="hr-link" href="https://oakberry.ie/careers">the careers page</a>. Published roles will then appear automatically.</p>
+      <summary className="cursor-pointer font-semibold">Connect the board to your website</summary>
+      {board ? <><p className="my-3">Add this HTML once to your careers page. Published roles will then appear automatically.</p>
       <textarea className="w-full rounded-lg border p-3" readOnly rows={4} aria-label="Careers embed code"
-        value={`<iframe title="OAKBERRY vacancies" src="${board}?embed=1" style="border:0;width:100%;height:650px"></iframe>`}/>
+        value={`<iframe title="Current vacancies" src="${board}?embed=1" style="border:0;width:100%;height:650px"></iframe>`}/></> : <p>Set the public portal URL to generate the embed code.</p>}
     </details>
   </StaffInputShell>;
 }

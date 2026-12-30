@@ -1,4 +1,5 @@
 'use client';
+import { Wordmark } from '@/components/Workspace';
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -33,15 +34,11 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 60%, #3a1750 100%)' }}>
+    <div className="min-h-screen flex flex-col" style={{ background: 'var(--brand-fill)' }}>
       <div className="flex items-center justify-center pt-14 pb-8">
         <div className="text-center">
           <div className="flex items-center justify-center gap-3">
-            <h1 className="text-3xl sm:text-4xl font-bold text-white tracking-tight drop-shadow-lg">OAKBERRY</h1>
-            <span className="rounded-lg px-3 py-1 text-sm font-bold uppercase tracking-widest"
-              style={{ background: 'rgba(255,255,255,0.18)', color: 'white', border: '1px solid rgba(255,255,255,0.3)' }}>
-              OPEX
-            </span>
+            <h1 className="text-white"><Wordmark /></h1>
           </div>
           <p className="mt-2 text-sm" style={{ color: 'rgba(255,255,255,0.65)' }}>Operational Expenditure Portal</p>
         </div>
@@ -70,7 +67,7 @@ export default function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base"
-                  placeholder="name@oakberry.ie"
+                  placeholder="name@example.com"
                 />
               </label>
               {error ? <p className="text-sm text-rose-600">{error}</p> : null}
@@ -78,7 +75,7 @@ export default function ForgotPasswordPage() {
                 type="submit"
                 disabled={submitting}
                 className="w-full rounded-full px-7 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                style={{ background: 'linear-gradient(135deg, #4a1f60, #6d2f8e)' }}
+                style={{ background: 'var(--brand-fill)' }}
               >
                 {submitting ? 'Sending…' : 'Send reset link'}
               </button>

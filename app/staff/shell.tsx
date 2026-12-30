@@ -1,3 +1,4 @@
+import { Wordmark } from '@/components/Workspace';
 import { getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { HrNavigation } from '@/components/HrNavigation';
 import type { ReactNode } from 'react';
@@ -11,15 +12,15 @@ export function StaffInputShell({ title, description, children, publicForm = fal
   return (
     <div className={publicForm ? 'min-h-screen bg-[#f7f4fb] text-slate-950' : 'staff-workspace min-h-screen bg-slate-50 text-slate-950'}>
       {publicForm ? (
-        <header className="bg-[#4b2065] text-white">
+        <header className="brand-bar">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4">
-            <span className="text-lg font-bold tracking-tight">OAKBERRY</span>
+            <Wordmark/>
             <a href="https://oakberry.ie/" className="text-sm font-semibold underline underline-offset-4">OAKBERRY Ireland</a>
           </div>
         </header>
       ) : <HrNavigation />}
       <main lang={locale} className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
-        <section className={publicForm ? 'rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-7 text-white sm:px-9' : 'brand-bar rounded-2xl p-4 sm:p-6'}>
+        <section className={publicForm ? 'rounded-3xl brand-bar px-6 py-7 text-white sm:px-9' : 'brand-bar rounded-2xl p-4 sm:p-6'}>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{customTitle ? title : t(title)}</h1>
           <p className="mt-2 text-sm text-white/90 sm:text-base">{t(description)}</p>
         </section>

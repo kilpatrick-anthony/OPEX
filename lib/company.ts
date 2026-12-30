@@ -10,10 +10,12 @@ export const defaults = {
 export type Company = typeof defaults;
 
 export function parseCompany(input: Partial<Company>): Company | null {
+  if (!input || typeof input !== 'object') return null;
   const clean = { ...defaults };
   for (const key of Object.keys(defaults) as (keyof Company)[]) {
-    const value = input[key]?.trim();
-    if (value === undefined || (!value && key !== 'logo')) return null;
+    if (typeof input[key] !== 'string') return null;
+    const value = input[key].trim();
+    if (/[\x00-\x1f]/.test(value) || (!value && key !== 'logo')) return null;
     if (key === 'colour') {
       if (!/^#[a-f0-9]{6}$/i.test(value)) return null;
     } else if (key === 'logo') {
@@ -27,4 +29,15 @@ export function parseCompany(input: Partial<Company>): Company | null {
     clean[key] = value;
   }
   return clean;
+}
+
+
+export function portalOrigin(value: string) {
+  if (!value.trim()) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' ||
+        url.search || url.hash || url.origin.length > 255) return null;
+    return url.origin;
+  } catch { return null; }
 }

@@ -1,9 +1,13 @@
+import { getCompany } from '@/lib/companyServer';
 import { publicVacancies } from '@/lib/hrRecruitment';
 import { StaffInputShell } from '@/app/staff/shell';
 import { ApplicationForm } from './form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Apply | OAKBERRY Ireland' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Apply | ' + company.name };
+}
 
 export default async function Apply({ searchParams }: { searchParams: { job?: string } }) {
   const role = (await publicVacancies()).find(job => job.id === searchParams.job && !job.apply_url);

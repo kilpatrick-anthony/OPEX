@@ -116,7 +116,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base"
-                placeholder="name@oakberry.ie"
+                placeholder="name@example.com"
               />
             </label>
             <label className="block space-y-2 text-sm text-slate-700">

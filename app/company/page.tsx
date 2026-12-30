@@ -8,7 +8,8 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getInternalUser } from '@/lib/internalUser';
 import { getCompany, saveCompany } from '@/lib/companyServer';
-import { defaults, parseCompany, type Company } from '@/lib/company';
+import { BrandEditor } from './BrandEditor';
+import { parseCompany } from '@/lib/company';
 
 async function requireAdmin() {
   const user = await getInternalUser();
@@ -36,7 +37,7 @@ async function update(form: FormData) {
   await requireAdmin();
   const revision = Number(form.get('revision'));
   const values = Object.fromEntries([...form].map(([key, value]) => [key, String(value)]));
-  const company = form.get('reset') ? defaults : parseCompany(values);
+  const company = parseCompany(values);
   if (!company || !Number.isInteger(revision) || revision < 0) redirect('/company?result=invalid');
   let saved;
   try {
@@ -48,14 +49,6 @@ async function update(form: FormData) {
   redirect(saved ? '/company?result=saved' : '/company?result=stale');
 }
 
-const labels: Record<keyof Company, string> = {
-  name: 'Company name',
-  colour: 'Brand colour',
-  logo: 'Public logo URL (HTTPS)',
-  opex: 'Expenses',
-  hr: 'People',
-  oaker: 'Standards',
-};
 const messages = new Map([
   [
     'review',
@@ -86,36 +79,8 @@ export default async function Settings({ searchParams }: { searchParams: { resul
           ? 'Settings storage unavailable. Showing defaults.'
           : messages.get(searchParams.result || '')}
       </p>
-      <form key={revision} action={update} className="workspace-card mt-4 grid gap-4 p-5">
-        <input type="hidden" name="revision" value={revision} />
-        {(Object.keys(labels) as (keyof Company)[]).map((key) => (
-          <div key={key}>
-            {key === 'opex' && <h2 className="mb-3 text-lg font-semibold">Workspace names</h2>}
-            <label className="grid gap-1 font-medium">
-              {labels[key]}
-              <input
-                name={key}
-                type={key === 'colour' ? 'color' : 'text'}
-                required={key !== 'logo'}
-                className="h-11 w-full min-w-0 rounded-lg border px-3 font-normal"
-                maxLength={key === 'logo' ? 1024 : 40}
-                defaultValue={company[key]}
-              />
-            </label>
-            {key === 'logo' && (
-              <p className="mt-1 text-sm text-slate-600">
-                Use a light logo for dark headers. Clear to display the company name.
-              </p>
-            )}
-          </div>
-        ))}
-        <button disabled={revision < 0} className="brand-bar rounded-xl p-3 font-semibold">
-          Save settings
-        </button>
-        <button disabled={revision < 0} name="reset" value="yes" formNoValidate className="py-2">
-          Restore OAKBERRY defaults
-        </button>
-      </form>
+      <Link href="/company/directory" className="hr-link inline-block py-3">My company directory →</Link>
+      <BrandEditor key={revision} initial={company} revision={revision} submit={update} />
       {settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">
           <h2 className="text-lg font-semibold">Roster settings</h2>
