@@ -1,3 +1,4 @@
+import { dedicated } from '@/lib/workspaceDb';
 import { ModulePicker } from './ModulePicker';
 import { setModules } from '@/lib/moduleSettings';
 import '@/app/hr/hr.css';
@@ -94,7 +95,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
           ? 'Settings storage unavailable. Showing defaults.'
           : messages.get(searchParams.result || '')}
       </p>
-      <Link href="/company/directory" className="hr-link inline-block py-3">My company directory →</Link>
+      {!dedicated && <Link href="/company/directory" className="hr-link inline-block py-3">Client dashboard →</Link>}
       <form className="workspace-card mt-4 grid gap-4 p-5" key={'modules-'+modules.revision} action={changeModules}>
         <input type="hidden" name="revision" value={modules.revision}/>
         <ModulePicker company={company} {...modules}/>
@@ -149,3 +150,4 @@ export default async function Settings({ searchParams }: { searchParams: { resul
     </main>
   );
 }
+

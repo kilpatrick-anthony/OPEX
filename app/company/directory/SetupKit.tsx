@@ -1,16 +1,26 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { ModulePicker } from '../ModulePicker';
-import { moduleKeys, parseModules, setupLocations, type Company } from '@/lib/company';
+import { moduleKeys, parseModules, setupLocations, type ModuleKey, type Company } from '@/lib/company';
 
-export function SetupKit({ id, origin, company }: { id: string; origin: string; company: Company }) {
+export function SetupKit({
+  id,
+  origin,
+  company,
+  assigned,
+}: {
+  id: string;
+  origin: string;
+  company: Company;
+  assigned: ModuleKey[] | null;
+}) {
   const [error, setError] = useState('');
   function download(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const adminName = String(data.get('adminName')).trim();
     const email = String(data.get('email')).trim();
-    const modules = parseModules(data.getAll('module'));
+    const modules = assigned ?? parseModules(data.getAll('module'));
     if (!modules) return setError('Select at least one workspace.');
     const locations = setupLocations(String(data.get('locations')));
     if (!locations || !adminName || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -18,7 +28,16 @@ export function SetupKit({ id, origin, company }: { id: string; origin: string; 
       return;
     }
     setError('');
-    const kit = { version: 1, id, origin, brand: company, modules, adminName, email, locations: locations.join('\n') };
+    const kit = {
+      version: 1,
+      id,
+      origin,
+      brand: company,
+      modules,
+      adminName,
+      email,
+      locations: locations.join('\n'),
+    };
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(kit, null, 2)], { type: 'application/json' }));
     link.download = 'client-setup.json';
@@ -37,7 +56,13 @@ export function SetupKit({ id, origin, company }: { id: string; origin: string; 
             the details below. Keep it private.
           </p>
           <form onSubmit={download} className="hr-form">
-            <ModulePicker company={company} available={[...moduleKeys]} enabled={[...moduleKeys]} />
+            {assigned ? (
+              <p className="sm:col-span-2">
+                Saved package · {assigned.map((key) => company[key]).join(', ')}
+              </p>
+            ) : (
+              <ModulePicker company={company} available={[...moduleKeys]} enabled={[...moduleKeys]} />
+            )}
             <label>
               First administrator
               <input required maxLength={100} name="adminName" autoComplete="off" />

@@ -1,14 +1,17 @@
 import 'server-only';
-import { workspaceSql } from './workspaceDb';
+import { dedicated, workspaceSql } from './workspaceDb';
 import { scope } from '@/lib/companyServer';
 import { getInternalUser } from '@/lib/internalUser';
-import { parseCompany, portalOrigin, type Company } from '@/lib/company';
+import { parseModules, parseCompany, portalOrigin, type Company } from '@/lib/company';
 import { redirect } from 'next/navigation';
+
+export const stages = ['Onboarding', 'Trial', 'Active', 'Paused', 'Cancelled'] as const;
+export type Stage = (typeof stages)[number];
 
 let ready: Promise<unknown> | undefined;
 async function directory() {
   const user = await getInternalUser();
-  if (user?.role !== 'super_admin') redirect('/portal');
+  if (dedicated || user?.role !== 'super_admin') redirect('/portal');
   const sql = await workspaceSql();
   ready ??= sql
     .transaction([
@@ -17,6 +20,10 @@ async function directory() {
  scope text NOT NULL, owner_id int NOT NULL REFERENCES users(id), id uuid NOT NULL,
  settings jsonb NOT NULL, origin text NOT NULL, revision int NOT NULL DEFAULT 1,
  archived boolean NOT NULL DEFAULT false,PRIMARY KEY(scope,owner_id,id))`,
+      sql`ALTER TABLE portal_client_profiles
+        ADD COLUMN IF NOT EXISTS stage text NOT NULL DEFAULT 'Onboarding',
+        ADD COLUMN IF NOT EXISTS package_modules text[],
+        ADD COLUMN IF NOT EXISTS review_on date`,
       sql`CREATE UNIQUE INDEX IF NOT EXISTS portal_client_domain ON portal_client_profiles(scope,owner_id,origin)
  WHERE origin<>'' AND NOT archived`,
     ])
@@ -30,13 +37,17 @@ async function directory() {
 
 export async function profiles() {
   const { sql, owner } = await directory();
-  const rows = await sql`SELECT id,settings,origin,revision,archived FROM portal_client_profiles
+  const rows =
+    await sql`SELECT id,settings,origin,revision,archived,stage,package_modules,to_char(review_on,'YYYY-MM-DD') AS review FROM portal_client_profiles
  WHERE scope=${scope} AND owner_id=${owner} ORDER BY archived,lower(settings->>'name'),id`;
   return rows.map((row) => ({
     id: String(row.id),
     company: parseCompany(row.settings) as Company,
     origin: portalOrigin(row.origin) ?? '',
     revision: Number(row.revision),
+    stage: row.stage as Stage,
+    modules: parseModules(row.package_modules),
+    review: String(row.review ?? ''),
     archived: Boolean(row.archived),
   }));
 }
@@ -55,6 +66,26 @@ export async function changeProfile(data: FormData) {
   )
     return 'invalid';
   try {
+    if (action === 'subscription') {
+      const stage = field('stage');
+      const modules = parseModules(data.getAll('module'));
+      const review = field('review');
+      if (
+        !stages.some((value) => value === stage) ||
+        !modules ||
+        revision < 1 ||
+        (review &&
+          (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(review) ||
+            !Number.isFinite(Date.parse(review)) ||
+            new Date(review).toISOString().slice(0, 10) !== review))
+      )
+        return 'invalidPlan';
+      const rows =
+        await sql`UPDATE portal_client_profiles SET stage=${stage},package_modules=${modules}::text[],
+        review_on=${review || null}::date, revision=revision+1
+        WHERE scope=${scope} AND owner_id=${owner} AND id=${id} AND revision=${revision} AND NOT archived RETURNING id`;
+      return rows.length ? 'saved' : 'stale';
+    }
     if (action === 'archive' || action === 'restore') {
       const rows =
         await sql`UPDATE portal_client_profiles SET archived=${action === 'archive'},revision=revision+1
