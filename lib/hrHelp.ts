@@ -1,4 +1,5 @@
-import type { HrDestinationKey } from '@/lib/hrDestinations';
+import type { HrActor } from '@/lib/hrAccess';
+import { hrDestinations, type HrDestinationKey } from '@/lib/hrDestinations';
 
 export type HrHelpTopic = { title: string; steps: string[] };
 
@@ -95,8 +96,8 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
     'Employees open Documents & Signatures, download and review the document, enter their full name and portal password, and confirm electronic consent. The completed PDF includes an audit page and is filed in the employee profile.',
   ] }],
   handbook: [
-    { title: 'Find a shift guide', steps: [
-      'Open Shift Handbook. Search for a task or topic and expand the matching guide.',
+    { title: 'Search the Knowledge Hub', steps: [
+      'Open Knowledge Hub. Search by topic or location and filter by policy, procedure, training, FAQ or portal help. Expand a result to read it.',
       'Check the location and revision shown with the guide before following it.',
     ] },
   ],
@@ -226,9 +227,21 @@ export const editorHelp: Partial<Record<HrDestinationKey, HrHelpTopic>> = {
   handbook: {
     title: 'Publish or revise a handbook guide',
     steps: [
-      'Open Shift Handbook and choose Add a handbook guide. Enter a title, category and guide, then choose a location or All stores.',
-      'Choose Publish guide. To amend an existing guide, expand it and choose Edit guide to publish a new revision.',
-      'Use Archive guide to remove an outdated guide from the staff view.',
+      'Open Knowledge Hub and choose Add resource. Select a type and audience, enter the content and optionally link a document or video.',
+      'Choose Publish resource. To make changes, expand a resource and choose Edit to publish a new revision.',
+      'Use Archive to remove outdated content from staff search results.',
     ],
   },
 };
+
+export function accessibleHelp(role: string, actor: HrActor | null) {
+  const canEditStaffTools = role === 'director' || role === 'super_admin';
+  return hrDestinations(role, actor).flatMap((destination) => {
+    if (destination.key === 'dashboard' || destination.key === 'help') return [];
+    const topics = [...hrHelp[destination.key]];
+    if (destination.key === 'skills' && (actor?.isDirector || actor?.stores.length)) topics.push(manageOnboardingHelp);
+    const editorTopic = editorHelp[destination.key];
+    if (canEditStaffTools && editorTopic) topics.push(editorTopic);
+    return topics.map(topic => ({ ...topic, destination }));
+  });
+}

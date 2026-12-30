@@ -3,8 +3,7 @@ import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
 import { getInternalUser } from '@/lib/internalUser';
 import { getHrActor } from '@/lib/hrAccess';
-import { hrDestinations } from '@/lib/hrDestinations';
-import { editorHelp, hrHelp, manageOnboardingHelp } from '@/lib/hrHelp';
+import { accessibleHelp } from '@/lib/hrHelp';
 import { getHrText } from '@/lib/hrLocaleServer';
 
 export const dynamic = 'force-dynamic';
@@ -17,17 +16,9 @@ export default async function HrHelpPage({ searchParams }: { searchParams: { q?:
   const t = getHrText();
   const query = typeof searchParams.q === 'string' ? searchParams.q.trim().slice(0,120) : '';
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const canEditStaffTools = user.role === 'director' || user.role === 'super_admin';
-  const guides = hrDestinations(user.role, actor).flatMap((destination) => {
-    if (destination.key === 'dashboard' || destination.key === 'help') return [];
-    const topics = [...hrHelp[destination.key]];
-    if (destination.key === 'skills' && (actor?.isDirector || actor?.stores.length)) topics.push(manageOnboardingHelp);
-    const editorTopic = editorHelp[destination.key];
-    if (canEditStaffTools && editorTopic) topics.push(editorTopic);
-    return topics.flatMap((topic) => {
-      const haystack = [destination.label,t(destination.label),topic.title,...topic.steps].join(' ').toLowerCase();
-      return terms.every((term) => haystack.includes(term)) ? [{ ...topic, destination }] : [];
-    });
+  const guides = accessibleHelp(user.role, actor).filter(({ destination, title, steps }) => {
+    const haystack = [destination.label, t(destination.label), title, ...steps].join(' ').toLowerCase();
+    return terms.every(term => haystack.includes(term));
   });
   return <StaffInputShell title="Help" description="Find step-by-step guides for the HR tools you can access.">
     <form action="/staff/help" className="hr-panel flex flex-wrap items-end gap-3 text-sm">

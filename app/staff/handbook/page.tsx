@@ -1,52 +1,255 @@
-import { getHrText } from '@/lib/hrLocaleServer';
+import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
-import { developmentDatabase, getDevelopmentActor, formId } from '@/lib/peopleDevelopmentDb';
-import { archiveHandbookArticle, publishHandbookArticle } from './actions';
+import { getDevelopmentActor } from '@/lib/peopleDevelopmentDb';
+import { getHrText } from '@/lib/hrLocaleServer';
+import { resources, referenceMaterials, searchResources, kinds, type Resource } from '@/lib/hrKnowledge';
+import { updateResource } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Shift Handbook | OAKBERRY' };
+export const metadata = { title: 'Knowledge Hub' };
+const base = '/staff/handbook';
+const filters = [...kinds, 'Portal help'];
 
-export default async function Handbook({ searchParams }: { searchParams: { q?: string; edit?: string; result?: string } }) {
-  const t = getHrText();
+function Editor({ article, stores }: { article?: Resource; stores: { id: number; name: string }[] }) {
+  return (
+    <details className="hr-panel" open={Boolean(article)} id="editor">
+      <summary className="cursor-pointer font-semibold">
+        {article ? 'Revise resource' : 'Add resource'}
+      </summary>
+      <form action={updateResource} className="hr-form">
+        <input type="hidden" name="key" value={randomUUID()} />
+        {article && (
+          <>
+            <input type="hidden" name="article" value={article.id} />
+            <input type="hidden" name="revision" value={article.revision} />
+          </>
+        )}
+        <label>
+          Type
+          <select name="kind" defaultValue={article?.kind ?? 'Procedure'}>
+            {kinds.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Audience
+          <select name="store" required defaultValue={article ? (article.store_id ?? 'all') : ''}>
+            <option value="" disabled>
+              Choose an audience
+            </option>
+            {article?.store_id && !stores.some((s) => s.id === article.store_id) && (
+              <option disabled value={article.store_id}>
+                Inactive store · choose another
+              </option>
+            )}
+            {stores.map((s) => (
+              <option value={s.id} key={s.id}>
+                {s.name}
+              </option>
+            ))}
+            <option value="all">All stores</option>
+          </select>
+        </label>
+        <label>
+          Title or FAQ question
+          <input name="title" required maxLength={120} defaultValue={article?.title} />
+        </label>
+        <label>
+          Topic
+          <input
+            name="category"
+            required
+            maxLength={80}
+            defaultValue={article?.category}
+            placeholder="e.g. Opening and closing"
+          />
+        </label>
+        <label className="sm:col-span-2">
+          Content or answer
+          <textarea rows={7} name="body" required maxLength={18000} defaultValue={article?.body} />
+        </label>
+        <label className="sm:col-span-2">
+          Document or video link (optional)
+          <input
+            name="url"
+            type="url"
+            placeholder="https://"
+            maxLength={2048}
+            defaultValue={article?.url ?? ''}
+          />
+        </label>
+        <div className="flex items-center gap-4 sm:col-span-2">
+          <button className="hr-button" name="action" value="publish">
+            {article ? 'Publish revision' : 'Publish resource'}
+          </button>
+          {article && (
+            <Link className="hr-link" href={base}>
+              Cancel
+            </Link>
+          )}
+        </div>
+      </form>
+    </details>
+  );
+}
+
+function Entry({ item, editor }: { item: Resource; editor: boolean }) {
+  return (
+    <details className="hr-panel min-w-0">
+      <summary className="cursor-pointer break-words font-semibold">
+        {item.title}
+        <span className="block text-xs mt-1 text-slate-600 font-medium">
+          {item.kind} · {item.category}
+          {item.revision > 0 && ` · ${item.store ?? 'All stores'} · Revision ${item.revision}`}
+        </span>
+      </summary>
+      <p className="my-4 whitespace-pre-wrap break-words leading-7">{item.body}</p>
+      {item.url &&
+        (item.revision ? (
+          <a className="hr-link" href={item.url} target="_blank" rel="noopener noreferrer">
+            Open linked resource ↗
+          </a>
+        ) : (
+          <Link className="hr-link" href={item.url}>
+            Open {item.kind === 'Training' ? 'My Week' : item.category} →
+          </Link>
+        ))}
+      {editor && item.revision > 0 && (
+        <div className="flex flex-wrap gap-5 mt-4 border-t pt-3">
+          <Link href={base + '?edit=' + item.id + '#editor'} className="hr-link">
+            Edit
+          </Link>
+          <details>
+            <summary className="cursor-pointer">Archive</summary>
+            <form action={updateResource} className="mt-3 grid gap-2">
+              <input type="hidden" name="article" value={item.id} />
+              <input type="hidden" name="revision" value={item.revision} />
+              <label>
+                <input type="checkbox" name="confirmed" required /> Remove this resource from staff search
+                results
+              </label>
+              <button className="hr-link text-left" name="action" value="archive">
+                Confirm archive
+              </button>
+            </form>
+          </details>
+        </div>
+      )}
+    </details>
+  );
+}
+
+export default async function Handbook({
+  searchParams: params,
+}: {
+  searchParams: { q?: string; kind?: string; edit?: string; result?: string; page?: string };
+}) {
   const ctx = await getDevelopmentActor();
   if (!ctx) redirect('/login');
-  const q = typeof searchParams.q === 'string' ? searchParams.q.trim().slice(0,100) : '';
-  const edit = ctx.editor ? formId(searchParams.edit) : null;
-  const sql = await developmentDatabase();
-  const [articles, stores, selected] = await Promise.all([
-    sql`SELECT a.*, s.name AS store FROM hr_handbook_articles a LEFT JOIN stores s ON s.id = a.store_id
-      WHERE NOT a.archived AND (${ctx.editor} OR a.store_id IS NULL OR a.store_id = ANY(${ctx.locations}::integer[]))
-        AND (${!q} OR strpos(lower(concat_ws(' ', a.title, a.category, a.body)), lower(${q})) > 0)
-      ORDER BY a.category, a.title LIMIT 100`,
-    ctx.editor ? sql`SELECT id, name FROM stores WHERE isactive ORDER BY name` : [],
-    edit ? sql`SELECT * FROM hr_handbook_articles WHERE id = ${edit} AND NOT archived` : [],
-  ]);
-  const article = selected[0];
-  return <StaffInputShell title="Shift Handbook" description="Find the current guide for the task in front of you.">
-    <Link className="hr-link text-sm" href="/staff/my-week">{t('My Week')}</Link>
-    <form action="/staff/handbook" className="flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-sm font-medium">{t('Search the handbook')}<input className="rounded-lg border border-slate-300 px-3 py-2" name="q" defaultValue={q}/></label>
-      <button className="hr-button">{t('Search')}</button>
-    </form>
-    {searchParams.result && <p role="status">{t(searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.')}</p>}
-    {ctx.editor && <section className="hr-panel"><details open={Boolean(article)}><summary className="cursor-pointer font-semibold text-violet-800">{article ? 'Publish new revision' : 'Add a handbook guide'}</summary>
-      <form className="hr-form" action={publishHandbookArticle}>
-        {article && <input type="hidden" name="previous" value={article.id}/>}
-        <label>Title<input name="title" maxLength={120} required defaultValue={article?.title}/></label>
-        <label>{t('Category')}<input name="category" maxLength={80} required defaultValue={article?.category}/></label>
-        <label>Location<select name="store" defaultValue={article?.store_id ?? ''}><option value="">All stores</option>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <label className="sm:col-span-2">Guide<textarea name="body" rows={7} maxLength={18000} required defaultValue={article?.body}/></label>
-        <div><button className="hr-button">Publish guide</button></div>
-      </form>
-    </details></section>}
-    {!articles.length && <p className="hr-panel">{t('No guides found.')}</p>}
-    {articles.map(a => <details className="hr-panel" key={a.id}><summary className="cursor-pointer font-semibold">{a.title}</summary>
-      <p className="mt-2 text-xs text-slate-600">{a.category} · {a.store ?? 'All stores'} · Revision {a.revision}</p>
-      <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{a.body}</p>
-      {ctx.editor && <div className="mt-3 flex gap-4 text-sm"><Link className="hr-link" href={`/staff/handbook?edit=${a.id}`}>Edit guide</Link>
-        <form action={archiveHandbookArticle}><input type="hidden" name="article" value={a.id}/><button className="hr-link">Archive guide</button></form></div>}
-    </details>)}
-  </StaffInputShell>;
+  const t = getHrText();
+  const query = typeof params.q === 'string' ? params.q.trim().slice(0, 120) : '';
+  const kind = filters.find((k) => k === params.kind) ?? '';
+  const { articles, stores } = await resources(ctx);
+  const selected = ctx.editor ? articles.find((a) => a.id === params.edit) : undefined;
+  const matches = searchResources([...articles, ...referenceMaterials(ctx, t)], query, '');
+  const results = matches.filter((r) => !kind || r.kind === kind);
+  const pages = Math.max(1, Math.ceil(results.length / 12));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(params.page) || 1)));
+  function url(filter: string, page = 1) {
+    const qs = new URLSearchParams();
+    if (query) qs.set('q', query);
+    if (filter) qs.set('kind', filter);
+    if (page > 1) qs.set('page', String(page));
+    return base + '?' + qs.toString();
+  }
+  return (
+    <StaffInputShell
+      title="Knowledge Hub"
+      description="Search the shift handbook, company policies, training and frequently asked questions."
+    >
+      <section className="hr-panel space-y-4">
+        <form action={base} className="flex flex-wrap gap-3 items-end">
+          {kind && <input type="hidden" name="kind" value={kind} />}
+          <label className="grid grow gap-2 font-medium min-w-0">
+            Search {kind || 'all resources'}
+            <input
+              type="search"
+              className="w-full min-w-0 rounded-lg border p-3"
+              name="q"
+              maxLength={120}
+              defaultValue={query}
+              placeholder="Try a topic or store name"
+            />
+          </label>
+          <button className="hr-button min-h-11 items-center">{t('Search')}</button>
+          {(query || kind) && (
+            <Link className="hr-link py-2" href={base}>
+              Clear
+            </Link>
+          )}
+        </form>
+        <nav aria-label="Resource types" className="flex flex-wrap gap-2">
+          {['', ...filters].map((k) => (
+            <Link
+              key={k}
+              href={url(k)}
+              aria-current={k === kind ? 'page' : undefined}
+              className={
+                'rounded-xl px-3 py-3 text-sm font-medium ' +
+                (k === kind ? 'brand-bar' : 'bg-slate-100 text-slate-700')
+              }
+            >
+              {k || 'All'} · {k ? matches.filter((m) => m.kind === k).length : matches.length}
+            </Link>
+          ))}
+        </nav>
+      </section>
+      {params.result && (
+        <p role="status">
+          {params.result === 'saved'
+            ? t('Changes saved.')
+            : 'Couldn’t save. Check the latest revision, audience and HTTPS link, then try again.'}
+        </p>
+      )}
+      {ctx.editor && <Editor article={selected} stores={stores as { id: number; name: string }[]} />}
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link href="/staff/my-week" className="hr-link">
+          {t('My Week')}
+        </Link>
+        {ctx.hr && (
+          <Link href="/hr/skills" className="hr-link">
+            {t('Skills & Onboarding')}
+          </Link>
+        )}
+      </div>
+      {!results.length && (
+        <p className="hr-panel">No matching resources. Try another topic or clear the filters.</p>
+      )}
+      <div className="grid gap-3">
+        {results.slice((page - 1) * 12, page * 12).map((item) => (
+          <Entry key={item.id} editor={ctx.editor} item={item} />
+        ))}
+      </div>
+      {pages > 1 && (
+        <nav aria-label="Search results" className="flex gap-4 items-center justify-center">
+          {page > 1 && (
+            <Link className="hr-link py-3" href={url(kind, page - 1)}>
+              ← Previous
+            </Link>
+          )}
+          <span>
+            Page {page} of {pages}
+          </span>
+          {page < pages && (
+            <Link className="hr-link py-3" href={url(kind, page + 1)}>
+              Next →
+            </Link>
+          )}
+        </nav>
+      )}
+    </StaffInputShell>
+  );
 }

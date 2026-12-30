@@ -13,7 +13,7 @@ const sections = {
   profile: { label: 'My Profile', area: 'start' },
   skills: { label: 'Skills & Onboarding', area: 'people' },
   documents: { label: 'Documents & Signatures', area: 'people' },
-  handbook: { label: 'Shift Handbook', area: 'start' },
+  handbook: { label: 'Knowledge Hub', area: 'start' },
   compliance: { label: 'Monday Compliance', area: 'people' },
   attendance: { label: 'Attendance & Sick Leave', area: 'people' },
   leavers: { label: 'Leaver Checklists', area: 'people' },
