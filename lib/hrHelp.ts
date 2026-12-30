@@ -12,6 +12,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  inbox: [
+    { title: 'Review updates and ask payroll', steps: [
+      'Open a payroll update to view the record. Mark it as read to clear it from your inbox.',
+      'Choose a date in the relevant week and a topic to ask payroll. Reply in the same conversation to reopen a resolved query.',
+      'Managers can open pending reviews for their stores. Directors and super admins also handle payroll approvals and private queries.',
+    ] },
+  ],
   payslips: [
     { title: 'Download your payslip', steps: ['Choose a week to download the PDF uploaded by payroll. Contact payroll if a week is missing or needs correction.'] },
   ],

@@ -1,3 +1,4 @@
+import { inbox } from '@/lib/hrInbox';
 import Link from 'next/link';
 import { HrNavigation } from '@/components/HrNavigation';
 import { hrDestinations } from '@/lib/hrDestinations';
@@ -15,10 +16,11 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
   const locale = getHrLocale();
   const t = getHrText(locale);
   const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
-  const [{company}, personal, workforce] = await Promise.all([
+  const [{company}, personal, workforce, queue] = await Promise.all([
     getCompany(),
     getMyHrOverview(),
     actor.isDirector || actor.stores.length ? getWorkforceOverview(actor) : null,
+    inbox(actor),
   ]);
   return <div className="min-h-screen bg-slate-50 text-slate-950">
     <HrNavigation />
@@ -30,6 +32,12 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
           <Link className="brand-bar rounded-xl px-4 py-3 text-sm font-semibold" href="/staff/my-week">{t('My Week')} →</Link>
         </div>
       </div>
+      {(queue.reviews > 0 || queue.updates.length > 0) && (
+        <Link href="/hr/inbox" className="workspace-card mb-5 flex flex-wrap items-center justify-between gap-2 p-4 font-semibold">
+          <span>Inbox →</span>
+          <span>{queue.reviews > 0 && `${queue.reviews} awaiting review · `}{queue.updates.length} unread updates</span>
+        </Link>
+      )}
       {workforce && <WorkforceSummaryCards workforce={workforce} director={actor.isDirector} />}
       {!workforce && personal && <PersonalOverview overview={personal}/>}
       <HrTools items={tiles} locale={locale} />

@@ -57,9 +57,14 @@ export default async function Payroll({
       title="Weekly payroll"
       description="Select the stores paid together by one employer. Each week runs Monday to Sunday."
     >
-      <Link className="hr-link" href="/hr/payroll/history">
-        Approvals &amp; pay history →
-      </Link>
+      <div className="flex gap-4 flex-wrap">
+        <Link className="hr-link" href="/hr/inbox">
+          Inbox &amp; pay queries →
+        </Link>
+        <Link className="hr-link" href="/hr/payroll/history">
+          Approvals &amp; pay history →
+        </Link>
+      </div>
       <form className="hr-panel grid gap-4">
         <label className="font-semibold">
           Week containing{' '}
