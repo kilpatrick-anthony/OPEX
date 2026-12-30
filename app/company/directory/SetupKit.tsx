@@ -1,6 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { setupLocations, type Company } from '@/lib/company';
+import { ModulePicker } from '../ModulePicker';
+import { moduleKeys, parseModules, setupLocations, type Company } from '@/lib/company';
 
 export function SetupKit({ id, origin, company }: { id: string; origin: string; company: Company }) {
   const [error, setError] = useState('');
@@ -9,13 +10,15 @@ export function SetupKit({ id, origin, company }: { id: string; origin: string; 
     const data = new FormData(event.currentTarget);
     const adminName = String(data.get('adminName')).trim();
     const email = String(data.get('email')).trim();
+    const modules = parseModules(data.getAll('module'));
+    if (!modules) return setError('Select at least one workspace.');
     const locations = setupLocations(String(data.get('locations')));
     if (!locations || !adminName || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError('Check the administrator details and enter 1–100 unique locations, up to 80 characters each.');
       return;
     }
     setError('');
-    const kit = { version: 1, id, origin, brand: company, adminName, email, locations: locations.join('\n') };
+    const kit = { version: 1, id, origin, brand: company, modules, adminName, email, locations: locations.join('\n') };
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([JSON.stringify(kit, null, 2)], { type: 'application/json' }));
     link.download = 'client-setup.json';
@@ -34,6 +37,7 @@ export function SetupKit({ id, origin, company }: { id: string; origin: string; 
             the details below. Keep it private.
           </p>
           <form onSubmit={download} className="hr-form">
+            <ModulePicker company={company} available={[...moduleKeys]} enabled={[...moduleKeys]} />
             <label>
               First administrator
               <input required maxLength={100} name="adminName" autoComplete="off" />
@@ -47,7 +51,7 @@ export function SetupKit({ id, origin, company }: { id: string; origin: string; 
               <textarea name="locations" required rows={3} maxLength={8100} />
             </label>
             <p className="sm:col-span-2">
-              Starting budgets are zero. The first administrator has access to every workspace.
+              Starting budgets are zero. The first administrator can manage the selected workspaces.
             </p>
             {error && (
               <p role="alert" className="sm:col-span-2 text-red-700">

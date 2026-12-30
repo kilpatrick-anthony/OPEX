@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
 import { canAccess, ROLE_LABELS } from '@/lib/mockUsers';
-import { MobileDock } from './Workspace';
+import { MobileDock, useModules } from './Workspace';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 import { HrLanguagePicker } from '@/components/HrLanguagePicker';
 import { translateHrNavigation, type HrLocale } from '@/lib/hrLocale';
@@ -22,6 +22,7 @@ export type HrNavItem = {
 
 export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false }: { hrItems?: HrNavItem[]; staff?: boolean; hrLocale?: HrLocale; pulsePending?: boolean } = {}) {
   const pathname = usePathname();
+  const expenses = useModules().includes("opex");
   const { user, logout } = useCurrentUser();
   const [unreadCount, setUnreadCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,7 +58,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
     let cancelled = false;
 
     async function loadUnread() {
-      if (!user || hrItems) return;
+      if (!user || hrItems || !expenses) return;
       try {
         const response = await fetch('/api/notifications?limit=1', { cache: 'no-store' });
         if (!response.ok) return;
@@ -81,7 +82,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
       cancelled = true;
       window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
     };
-  }, [user, pathname, hrItems]);
+  }, [user, pathname, hrItems, expenses]);
 
   function handleLogout() {
     logout();
@@ -101,7 +102,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
     ...(user && canAccess(user.role, 'admin') ? [{ href: '/admin', label: 'Admin', show: true }] : []),
   ];
   const primaryLabels = ['Dashboard', 'Approvals', 'Requests', 'Reports'];
-  const navItems: HrNavItem[] = hrItems ?? allNavItems.filter((item) => item.show)
+  const navItems: HrNavItem[] = hrItems ?? allNavItems.filter((item) => item.show && (expenses || ['/admin','/account'].includes(item.href)))
     .map((item) => ({ ...item, primary: primaryLabels.includes(item.label) }));
   const primaryNavItems = navItems.filter((item) => item.primary);
   const moreNavItems = navItems.filter((item) => !item.primary);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useModules } from '@/components/Workspace';
 import { Navbar } from '@/components/Navbar';
 import { Card } from '@/components/ui/card';
 import { formatCurrency, readJsonSafely } from '@/lib/utils';
@@ -31,6 +32,10 @@ type AccountEditor = {
 };
 
 export default function AdminPage() {
+  const modules=useModules();
+  const options=PORTAL_OPTIONS.filter(o=>modules.includes(o.key==='recruitment'?'hr':o.key));
+  const initialAccess=modules.filter(key=>key!=='hr');
+  const newAccess:PortalKey[]=initialAccess.length ? initialAccess : ['hr'];
   const [section, setSection] = useState<'stores' | 'field'>('stores');
   const [stores, setStores]       = useState<StoreRecord[]>([]);
   const [fieldUsers, setFieldUsers] = useState<FieldUser[]>([]);
@@ -49,7 +54,7 @@ export default function AdminPage() {
     email: '',
     password: '',
     title: '',
-    portalAccess: DEFAULT_PORTAL_ACCESS,
+    portalAccess: newAccess,
   });
 
   const [addError, setAddError] = useState('');
@@ -437,7 +442,7 @@ export default function AdminPage() {
         isOfficialOakerChecker: Boolean(payload.isOfficialOakerChecker),
       }].sort((a, b) => a.name.localeCompare(b.name)));
       setAddingUser(false);
-      setAddUserForm({ name: '', email: '', password: '', title: '', portalAccess: DEFAULT_PORTAL_ACCESS });
+      setAddUserForm({ name: '', email: '', password: '', title: '', portalAccess: newAccess });
     } catch {
       setAddError('Network error — could not create user.');
     } finally {
@@ -486,7 +491,7 @@ export default function AdminPage() {
             className={section === 'stores' ? 'rounded-lg bg-violet-800 px-4 py-2 font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold'}>Stores</button>
           <button type="button" aria-pressed={section === 'field'} onClick={() => setSection('field')}
             className={section === 'field' ? 'rounded-lg bg-violet-800 px-4 py-2 font-semibold text-white' : 'rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold'}>Field Team</button>
-          <Link className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold" href="/admin/people">People &amp; Access</Link>
+          {modules.includes('hr') && <Link className="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold" href="/admin/people">People &amp; Access</Link>}
         </nav>
 
         <div className="mb-10 max-w-4xl">
@@ -571,7 +576,7 @@ export default function AdminPage() {
                       </div>
                       {store.managerUserId ? (
                         <div className="grid gap-2">
-                          {PORTAL_OPTIONS.map((option) => {
+                          {options.map((option) => {
                             const access = store.managerPortalAccess ?? DEFAULT_PORTAL_ACCESS;
                             const checked = access.includes(option.key);
                             return (
@@ -594,7 +599,7 @@ export default function AdminPage() {
                               </button>
                             );
                           })}
-                          <button
+                          {modules.includes('oaker') && <button
                             type="button"
                             onClick={() => saveStoreQuestionBankAccess(store.id, store.managerUserId!, !store.managerCanManageOakerQuestions)}
                             disabled={accessSavingId === store.managerUserId}
@@ -609,7 +614,7 @@ export default function AdminPage() {
                             <span className={`text-[10px] uppercase tracking-wide ${store.managerCanManageOakerQuestions ? 'text-violet-600' : 'text-slate-300'}`}>
                               {store.managerCanManageOakerQuestions ? 'On' : 'Off'}
                             </span>
-                          </button>
+                          </button>}
                         </div>
                       ) : (
                         <p className="text-xs text-slate-400">No store login is linked to this store yet.</p>
@@ -746,7 +751,7 @@ export default function AdminPage() {
                         {accessSavingId === user.id ? <span className="text-xs text-slate-400">Saving...</span> : null}
                       </div>
                       <div className="grid gap-2">
-                      {PORTAL_OPTIONS.map((option) => {
+                      {options.map((option) => {
                         const checked = user.portalAccess.includes(option.key);
                         return (
                           <button
@@ -768,7 +773,7 @@ export default function AdminPage() {
                           </button>
                         );
                       })}
-                        <button
+                        {modules.includes('oaker') && <button
                           type="button"
                           onClick={() => saveUserQuestionBankAccess(user.id, !user.canManageOakerQuestions)}
                           disabled={accessSavingId === user.id}
@@ -783,8 +788,8 @@ export default function AdminPage() {
                           <span className={`text-[10px] uppercase tracking-wide ${user.canManageOakerQuestions ? 'text-violet-600' : 'text-slate-300'}`}>
                             {user.canManageOakerQuestions ? 'On' : 'Off'}
                           </span>
-                        </button>
-                        <button
+                        </button>}
+                        {modules.includes('oaker') && <button
                           type="button"
                           onClick={() => saveOfficialCheckerAccess(user.id, !user.isOfficialOakerChecker)}
                           disabled={accessSavingId === user.id}
@@ -799,7 +804,7 @@ export default function AdminPage() {
                           <span className={`text-[10px] uppercase tracking-wide ${user.isOfficialOakerChecker ? 'text-amber-700' : 'text-slate-300'}`}>
                             {user.isOfficialOakerChecker ? 'On' : 'Off'}
                           </span>
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </div>
@@ -850,7 +855,7 @@ export default function AdminPage() {
                   <div>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-700">Portal access</p>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {PORTAL_OPTIONS.map((option) => {
+                      {options.map((option) => {
                         const checked = addUserForm.portalAccess.includes(option.key);
                         return (
                           <label
@@ -882,7 +887,7 @@ export default function AdminPage() {
                       className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
                       {addSaving ? 'Saving…' : 'Create Person'}
                     </button>
-                    <button type="button" onClick={() => { setAddingUser(false); setAddError(''); setAddUserForm({ name: '', email: '', password: '', title: '', portalAccess: DEFAULT_PORTAL_ACCESS }); }} disabled={addSaving}
+                    <button type="button" onClick={() => { setAddingUser(false); setAddError(''); setAddUserForm({ name: '', email: '', password: '', title: '', portalAccess: newAccess }); }} disabled={addSaving}
                       className="rounded-xl border border-slate-200 px-4 py-1.5 text-xs font-medium text-slate-500 hover:bg-white">
                       Cancel
                     </button>

@@ -1,3 +1,5 @@
+import { ModulePicker } from './ModulePicker';
+import { setModules } from '@/lib/moduleSettings';
 import '@/app/hr/hr.css';
 import { getHrActor } from '@/lib/hrAccess';
 import { scope } from '@/lib/companyServer';
@@ -7,18 +9,28 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getInternalUser } from '@/lib/internalUser';
-import { getCompany, saveCompany } from '@/lib/companyServer';
+import { getCompany, getModules, saveCompany } from '@/lib/companyServer';
 import { BrandEditor } from './BrandEditor';
 import { parseCompany } from '@/lib/company';
 
 async function requireAdmin() {
   const user = await getInternalUser();
   if (user?.role !== 'super_admin') redirect('/portal');
+  return user;
+}
+
+async function changeModules(form:FormData){
+  'use server';
+  const user=await requireAdmin();
+  const result=await setModules(user.id,form.getAll('module'),Number(form.get('revision')));
+  revalidatePath('/', 'layout');
+  redirect('/company?result='+result);
 }
 
 async function saveRoster(form: FormData) {
   'use server';
   await requireAdmin();
+  if (!(await getModules()).enabled.includes('hr')) redirect('/company');
   const actor = await getHrActor();
   if (!actor?.isAdmin || !['policy', 'accrual'].includes(String(form.get('action')))) redirect('/portal');
   let saved = false;
@@ -54,6 +66,7 @@ const messages = new Map([
     'review',
     'Check your settings and choose a unique effective date for each rate. Refresh before retrying.',
   ],
+  ['modules', 'Choose at least one workspace included in your package.'],
   ['saved', 'Settings saved.'],
   ['invalid', 'Check the names and logo address. Use HTTPS or leave the logo blank.'],
   ['error', 'Unable to save settings. Please try again.'],
@@ -63,7 +76,9 @@ const messages = new Map([
 export default async function Settings({ searchParams }: { searchParams: { result?: string } }) {
   await requireAdmin();
   const { company, revision, initial } = await getCompany();
-  const settings = await policy().catch(() => null);
+  const modules=await getModules();
+  const people=modules.enabled.includes('hr');
+  const settings = people ? await policy().catch(() => null) : null;
   const sql = settings ? await rosterDatabase() : null;
   const rates = sql
     ? await sql`SELECT effective::text,percent FROM hr_accrual_rates WHERE scope=${scope} ORDER BY effective DESC`
@@ -80,8 +95,14 @@ export default async function Settings({ searchParams }: { searchParams: { resul
           : messages.get(searchParams.result || '')}
       </p>
       <Link href="/company/directory" className="hr-link inline-block py-3">My company directory →</Link>
+      <form className="workspace-card mt-4 grid gap-4 p-5" key={'modules-'+modules.revision} action={changeModules}>
+        <input type="hidden" name="revision" value={modules.revision}/>
+        <ModulePicker company={company} {...modules}/>
+        <p className="text-sm text-slate-600">Choose at least one. Disabling a workspace pauses access for everyone, including administrators. Records and individual permissions are kept.</p>
+        <button className="brand-bar rounded-xl p-3 font-semibold">Save workspaces</button>
+      </form>
       <BrandEditor key={revision} initial={company} resetBrand={initial} revision={revision} submit={update} />
-      {settings ? (
+      {!people ? null : settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">
           <h2 className="text-lg font-semibold">Roster settings</h2>
           <form className="hr-form" action={saveRoster} key={settings.revision}>

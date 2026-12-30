@@ -1,3 +1,4 @@
+import {getModules} from '@/lib/companyServer';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { scope } from '@/lib/companyServer';
@@ -118,7 +119,7 @@ export async function saveItem(actor: HrActor, range: Period, data: FormData) {
   )
     return false;
   const request = formId(get('request'));
-  if (request && kind !== 'expense') return false;
+  if (request && (kind !== 'expense' || !(await getModules()).enabled.includes('opex'))) return false;
   const base = cents(get('base')),
     units = cents(get('units')),
     cap = cents(get('cap'));
@@ -245,6 +246,7 @@ export async function prepare(actor: HrActor, range: Period) {
   if (!actor.isDirector) return null;
   const sql = await payDatabase();
   const { weekStart, weekEnd, stores } = range;
+  const expenseModule = (await getModules()).enabled.includes('opex');
   const [locations, people, shifts, items, sickness, expenses] = await sql.transaction(
     [
       sql`SELECT id,name FROM stores WHERE id=ANY(${stores}::int[]) AND isactive ORDER BY name,id`,
@@ -271,7 +273,7 @@ export async function prepare(actor: HrActor, range: Period) {
  FROM hr_attendance a JOIN hr_people p ON p.id=a.person_id WHERE p.store_id=ANY(${stores}::int[]) AND a.kind='sickness'
  AND a.voided_at IS NULL AND a.work_date BETWEEN ${weekStart} AND ${weekEnd} ORDER BY a.work_date,a.id`,
       sql`SELECT r.id,r.storeid,r.createdat::date::text AS day,r.amount,coalesce(r.submittername,u.name) AS name,s.name AS store FROM requests r JOIN users u ON u.id=r.userid
- JOIN stores s ON s.id=r.storeid WHERE r.storeid=ANY(${stores}::int[]) AND r.status='approved' AND coalesce(r.reimbursable,true)
+ JOIN stores s ON s.id=r.storeid WHERE ${expenseModule} AND r.storeid=ANY(${stores}::int[]) AND r.status='approved' AND coalesce(r.reimbursable,true)
  AND NOT EXISTS(SELECT 1 FROM hr_pay_items i WHERE i.scope=${scope} AND i.request_id=r.id AND i.voided_at IS NULL)
  AND r.createdat>=${weekStart}::date AND r.createdat<${weekEnd}::date+1 ORDER BY r.id`,
     ],

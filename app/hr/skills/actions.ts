@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { getHrPerson, manages } from '@/lib/hrAccess';
+import { getModules } from '@/lib/companyServer';
 import { listCoachingFindings } from '@/lib/peopleOaker';
 import { developmentDatabase, formId, getDevelopmentActor, textField } from '@/lib/peopleDevelopmentDb';
 import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
@@ -121,7 +122,7 @@ export async function assignOakerCoaching(form: FormData) {
   const id = formId(textField(form, 'person'));
   const findingId = formId(textField(form, 'finding'));
   const title = textField(form, 'title');
-  if (!ctx?.hr || !id || !findingId || !title || title.length > 160 ||
+  if (!(await getModules()).enabled.includes('oaker') || !ctx?.hr || !id || !findingId || !title || title.length > 160 ||
       (ctx.user.role !== 'super_admin' && !ctx.user.portalAccess.includes('oaker'))) return result();
   const person = await getHrPerson(ctx.hr, id);
   if (!person || person.archived_at || !manages(ctx.hr, person)) return result();

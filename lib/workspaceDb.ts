@@ -1,5 +1,9 @@
 import { neon } from '@neondatabase/serverless';
-import { clientIdentity, defaults, parseCompany, portalOrigin } from './company';
+import { clientIdentity, defaults, moduleKeys, parseModules, parseCompany, portalOrigin } from './company';
+
+export const scope = process.env.VERCEL_ENV === 'preview'
+  ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
+  : process.env.VERCEL_ENV || 'development';
 
 export const dedicated =
   process.env.CLIENT_PROFILE_ID !== undefined || process.env.CLIENT_DATABASE_URL !== undefined;
@@ -10,7 +14,7 @@ async function connect() {
   if (!dedicated) {
     const [row] = await sql`SELECT to_regclass('public.portal_identity') IS NOT NULL AS bound`;
     if (row.bound) throw Error('A client database requires its own deployment settings.');
-    return { sql, initial: defaults };
+    return { sql, initial: defaults, available: [...moduleKeys] };
   }
   const expected = clientIdentity(process.env.CLIENT_PROFILE_ID || '', process.env.NEXTAUTH_URL || '');
   const publicUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -23,11 +27,12 @@ async function connect() {
   ) {
     throw Error('Check dedicated workspace configuration.');
   }
-  const [identity] = await sql`SELECT brand FROM public.portal_identity
+  const [identity] = await sql`SELECT brand, to_jsonb(p)->'modules' AS modules FROM public.portal_identity p
     WHERE singleton AND profile_id=${expected.id} AND origin=${expected.origin} AND current_schema()='public'`;
   const initial = parseCompany(identity?.brand);
-  if (!initial) throw Error('Database does not match this workspace.');
-  return { sql, initial };
+  const available = identity?.modules == null ? [...moduleKeys] : parseModules(identity.modules);
+  if (!initial || !available) throw Error('Database does not match this workspace.');
+  return { sql, initial, available };
 }
 
 let connection: ReturnType<typeof connect> | undefined;

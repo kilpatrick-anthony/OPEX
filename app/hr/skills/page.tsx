@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor, formId } from '@/lib/peopleDevelopmentDb';
+import { getModules } from '@/lib/companyServer';
 import { listCoachingFindings } from '@/lib/peopleOaker';
 import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
 import { onboardingPacks } from '@/lib/onboardingLessons';
@@ -17,7 +18,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
   if (!ctx?.hr) redirect('/staff/my-week');
   const sql = await developmentDatabase();
   const findingId = formId(searchParams.finding);
-  const allowOaker = ctx.user.role === 'super_admin' || ctx.user.portalAccess.includes('oaker');
+  const allowOaker = (await getModules()).enabled.includes('oaker') && (ctx.user.role === 'super_admin' || ctx.user.portalAccess.includes('oaker'));
   const [linkedFinding] = findingId ? await listCoachingFindings(ctx, null, findingId) : [];
   const location = linkedFinding?.store ?? formId(searchParams.location);
   const selected = formId(searchParams.person);

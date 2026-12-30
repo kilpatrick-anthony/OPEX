@@ -3,9 +3,15 @@
 import Link from 'next/link';
 import { createContext, useContext, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { defaults, type Company } from '@/lib/company';
+import { defaults, type Company, type ModuleKey } from '@/lib/company';
 import { useCurrentUser } from '@/lib/userContext';
 import { userCanAccessPortal } from '@/lib/portalAccess';
+
+const ModulesContext = createContext<ModuleKey[]>([]);
+export function ModulesProvider({value, children}: {value: ModuleKey[]; children: React.ReactNode}) {
+  return <ModulesContext.Provider value={value}>{children}</ModulesContext.Provider>;
+}
+export const useModules = () => useContext(ModulesContext);
 
 const CompanyContext = createContext<Company>(defaults);
 export function CompanyProvider({value, children}: {value: Company; children: React.ReactNode}) {
@@ -24,13 +30,14 @@ export function Wordmark() {
 
 export function useWorkspaces() {
   const company = useCompany();
+  const enabled=useModules();
   const {user} = useCurrentUser();
   const areas = [
     {key:'opex', href:user?.role === 'store_staff' ? '/requests' : '/dashboard', description:'Operational Expenditure'},
     {key:'hr', href:'/hr', description:'People, Training & Compliance'},
     {key:'oaker', href:'/oaker', description:'Store Standards'},
   ] as const;
-  return areas.filter(({key}) => user && (user.role === 'super_admin' ||
+  return areas.filter(({key}) => enabled.includes(key) && user && (user.role === 'super_admin' ||
     (userCanAccessPortal(user.portalAccess,key) && !(user.sharedStore && key === 'hr'))))
     .map(area => ({...area, label:company[area.key]}));
 }
@@ -56,8 +63,8 @@ export const shortcuts = [
 
 export function MobileDock() {
   const path = usePathname();
-  const links = [['Home','/portal'], ...shortcuts] as const;
-  return <nav aria-label="Quick access" className="workspace-dock">
+  const links = [['Home','/portal'], ...(useModules().includes('hr') ? shortcuts : [])] as const;
+  return <nav style={{gridTemplateColumns:'repeat('+links.length+',1fr)'}} aria-label="Quick access" className="workspace-dock">
     {links.map(([label,href]) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
       <Icon name={label}/>{label}
     </Link>)}

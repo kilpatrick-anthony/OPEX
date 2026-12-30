@@ -57,3 +57,11 @@ export function clientIdentity(id: string, address: string) {
   if (!origin || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return null;
   return { id, origin };
 }
+
+export const moduleKeys = ['hr', 'opex', 'oaker'] as const;
+export type ModuleKey = typeof moduleKeys[number];
+
+export function parseModules(input: unknown): ModuleKey[] | null {
+  if (!Array.isArray(input) || !input.length || input.some(key => !moduleKeys.includes(key))) return null;
+  return moduleKeys.filter(key => input.includes(key));
+}

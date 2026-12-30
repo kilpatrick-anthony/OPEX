@@ -1,3 +1,4 @@
+import { readModules, routeModule } from '@/lib/moduleSettings';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, type PortalKey } from '@/lib/portalAccess';
@@ -21,6 +22,20 @@ function requiredPortalForPath(pathname: string): PortalKey | null {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const area = routeModule(pathname);
+  if (area) {
+    try {
+      const { enabled } = await readModules();
+      if (!enabled.includes(area)) {
+        if (pathname.startsWith('/api/')) return NextResponse.json({error:'Workspace disabled'}, {status:403});
+        if (request.method !== 'GET' || pathname.startsWith('/careers') || pathname.startsWith('/clock') ||
+            pathname === '/roster.webmanifest') return new NextResponse(null, {status:404});
+        return NextResponse.redirect(new URL('/portal', request.url));
+      }
+    } catch {
+      return new NextResponse('Workspace settings unavailable', {status:503});
+    }
+  }
   if (pathname === '/training' || pathname.startsWith('/training/')) {
     const trainingUrl = request.nextUrl.clone();
     trainingUrl.pathname = `/Training${pathname.slice('/training'.length)}`;
@@ -68,6 +83,15 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/Training/:path*',
+    '/staff/:path*',
+    '/admin/people/:path*',
+    '/clock/:path*',
+    '/careers/:path*',
+    '/berrygoodideas/:path*',
+    '/roster.webmanifest',
+    '/api/reports/:path*',
+    '/api/notifications/:path*',
     '/training/:path*',
     '/dashboard/:path*',
     '/requests/:path*',

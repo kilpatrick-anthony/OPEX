@@ -1,11 +1,12 @@
 import 'server-only';
 import { cache } from 'react';
-import { dedicated, workspaceConnection } from './workspaceDb';
+import { dedicated, scope, workspaceConnection } from './workspaceDb';
 import { clientDefaults, defaults, parseCompany, type Company } from './company';
 
-export const scope = process.env.VERCEL_ENV === 'preview'
-  ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
-  : process.env.VERCEL_ENV || 'development';
+export { scope } from './workspaceDb';
+import { readModules } from './moduleSettings';
+
+export const getModules = cache(readModules);
 
 let ready: Promise<unknown> | undefined;
 

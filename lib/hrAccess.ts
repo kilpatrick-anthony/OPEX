@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { getModules } from '@/lib/companyServer';
 import { cache } from 'react';
 
 import { getInternalUser } from '@/lib/internalUser';
@@ -9,6 +10,7 @@ import { userCanAccessPortal } from '@/lib/portalAccess';
 export const getHrActor = cache(async () => {
   const user = await getInternalUser();
   if (!user || user.role === 'manager' || (user.role !== 'super_admin' && !userCanAccessPortal(user.portalAccess, 'hr'))) return null;
+  if (!(await getModules()).enabled.includes('hr')) return null;
   const sql = await hrDatabase();
   const [identity] = await sql`SELECT id FROM hr_people WHERE user_id = ${user.id} AND archived_at IS NULL`;
   const leadStores = identity ? await sql`

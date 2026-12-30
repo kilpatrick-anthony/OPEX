@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { neon } from '@neondatabase/serverless';
 import bcrypt from 'bcryptjs';
 import { baseSchema } from './base-schema.mjs';
-import { clientIdentity, parseCompany, setupLocations } from '../lib/company.ts';
+import { clientIdentity, parseCompany, parseModules, setupLocations } from '../lib/company.ts';
 
 async function main() {
   const { CLIENT_PROFILE_ID, CLIENT_DATABASE_URL, NEXTAUTH_URL, FIRST_ADMIN_PASSWORD } = process.env;
@@ -14,11 +14,12 @@ async function main() {
     throw Error('Set FIRST_ADMIN_PASSWORD to at least 16 characters, up to 72 bytes.');
   }
   const kit = JSON.parse(await readFile(process.argv[2], 'utf8'));
+  const modules = kit?.modules === undefined ? ['hr','opex','oaker'] : parseModules(kit.modules);
   const company = parseCompany(kit?.brand);
   const stores = typeof kit?.locations === 'string' && setupLocations(kit.locations);
   const name = typeof kit?.adminName === 'string' && kit.adminName.trim();
   const email = typeof kit?.email === 'string' && kit.email.trim().toLowerCase();
-  if (kit.version !== 1 || kit.id !== identity.id || kit.origin !== identity.origin || !company ||
+  if (kit.version !== 1 || kit.id !== identity.id || kit.origin !== identity.origin || !company || !modules ||
       !stores || !name || name.length > 100 || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw Error('Check the setup file, profile ID, portal address, administrator and locations.');
   }
@@ -34,9 +35,9 @@ async function main() {
       ) THEN RAISE EXCEPTION 'client_database_occupied'; END IF;
     END $$`,
     sql`CREATE TABLE public.portal_identity(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
-      profile_id uuid NOT NULL, origin text NOT NULL, brand jsonb NOT NULL)`,
-    sql`INSERT INTO public.portal_identity(profile_id,origin,brand) VALUES
-      (${identity.id},${identity.origin},${JSON.stringify(company)}::jsonb)`,
+      profile_id uuid NOT NULL, origin text NOT NULL, brand jsonb NOT NULL, modules text[] NOT NULL)`,
+    sql`INSERT INTO public.portal_identity(profile_id,origin,brand,modules) VALUES
+      (${identity.id},${identity.origin},${JSON.stringify(company)}::jsonb,${modules}::text[])`,
     ...baseSchema(sql),
     sql`ALTER TABLE users ADD COLUMN portalaccess text NOT NULL DEFAULT 'opex,oaker'`,
     sql`ALTER TABLE stores ADD COLUMN isactive boolean NOT NULL DEFAULT true`,
