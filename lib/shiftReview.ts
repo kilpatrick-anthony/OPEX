@@ -1,3 +1,4 @@
+import { notifyShifts } from '@/lib/rosterPush';
 import 'server-only';
 import { scope } from '@/lib/companyServer';
 import type { HrActor } from '@/lib/hrAccess';
@@ -29,21 +30,34 @@ export async function reviewAction(actor: HrActor, data: FormData) {
   if (store && !actor.isDirector && !actor.stores.includes(store)) return false;
   if (!store && !person) return false;
   const day = field('day');
-  if (!store && (action === 'away' || action === 'available')) {
-    if (!isDate(day) || day < dublinDate()) return false;
+  if (!store && ['away', 'available', 'clearSeries'].includes(action)) {
+    const until = field('until') || day;
+    if (
+      !isDate(day) ||
+      day < dublinDate() ||
+      !isDate(until) ||
+      until < day ||
+      Date.parse(until) - Date.parse(day) > 366 * 86400000
+    )
+      return false;
     const [, rows] = await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(56431946,0)`,
-      action === 'available'
-        ? sql`DELETE FROM hr_unavailable WHERE scope=${scope} AND person_id=${person} AND day=${day} RETURNING day`
-        : sql`INSERT INTO hr_unavailable SELECT ${scope},${person}::int,${day}::date
-            WHERE NOT EXISTS (SELECT 1 FROM hr_roster_shifts WHERE scope=${scope} AND person_id=${person}
-              AND cancelled_at IS NULL AND starts < (${day}::date+1)::timestamp AT TIME ZONE 'Europe/Dublin'
-              AND ends > ${day}::timestamp AT TIME ZONE 'Europe/Dublin')
-            ON CONFLICT DO NOTHING RETURNING day`,
+      action === 'away'
+        ? sql`WITH dates AS (SELECT d::date AS workday FROM generate_series(${day}::timestamp,${until}::timestamp,interval '7 days') d),
+          batch AS (SELECT CASE WHEN ${until !== day} THEN gen_random_uuid() END AS token)
+          INSERT INTO hr_unavailable(scope,person_id,day,series)
+          SELECT ${scope},${person}::int,workday,token FROM dates,batch
+          WHERE NOT EXISTS (SELECT 1 FROM hr_roster_shifts r JOIN dates x
+            ON r.starts<(x.workday+1)::timestamp AT TIME ZONE 'Europe/Dublin'
+              AND r.ends>x.workday::timestamp AT TIME ZONE 'Europe/Dublin'
+            WHERE r.scope=${scope} AND r.person_id=${person} AND r.cancelled_at IS NULL)
+          ON CONFLICT DO NOTHING RETURNING day`
+        : sql`DELETE FROM hr_unavailable WHERE scope=${scope} AND person_id=${person} AND day>=${day}
+          AND CASE WHEN ${action === 'clearSeries'} THEN series=(SELECT series FROM hr_unavailable
+            WHERE scope=${scope} AND person_id=${person} AND day=${day}) ELSE day=${day} END RETURNING day`,
     ]);
-    return rows.length === 1;
+    return rows.length > 0;
   }
-  if (!id || !version) return false;
   const [row] = await sql`SELECT person_id,store_id,swap_id,swap_state,correction FROM hr_roster_shifts
     WHERE scope=${scope} AND id=${id} AND version=${version} AND cancelled_at IS NULL
       AND CASE WHEN ${Boolean(store)} THEN store_id=${store} ELSE person_id=${person} AND published_at IS NOT NULL END`;
@@ -122,6 +136,11 @@ export async function reviewAction(actor: HrActor, data: FormData) {
         AND (NOT ${exchange} OR NOT EXISTS (SELECT 1 FROM pair WHERE person_id=${person}::int))
       RETURNING r.id`,
     ]);
+    if (exchange && rows.length === 2)
+      await notifyShifts(
+        rows.map((r) => Number(r.id)),
+        'exchanged',
+      ).catch(() => console.warn('Roster alerts unavailable'));
     return locked.length === 2 && rows.length === 2;
   }
   const unpaid = minutesField(field('unpaid'));

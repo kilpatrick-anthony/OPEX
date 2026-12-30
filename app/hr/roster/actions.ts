@@ -1,5 +1,7 @@
 'use server';
 
+import { savingRules, coordinates } from '@/lib/rosterRules';
+import { notifyShifts } from '@/lib/rosterPush';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getHrActor } from '@/lib/hrAccess';
@@ -26,7 +28,9 @@ export async function rosterAction(data: FormData) {
   const planned = minutesField(field('planned'));
   let success = false;
   try {
-    if (
+    if (['entry', 'coverage', 'radius'].includes(action)) {
+      success = await savingRules(actor, data);
+    } else if (
       action === 'draft' &&
       planned !== null &&
       store &&
@@ -41,8 +45,18 @@ export async function rosterAction(data: FormData) {
       if (success) date = day;
     } else if (store && id && version && (action === 'cancel' || action === 'publish')) {
       success = await changeShift(actor, store, id, action === 'publish', version);
+      if (success)
+        await notifyShifts([id], action === 'publish' ? 'published' : 'cancelled').catch(() =>
+          console.warn('Roster alerts unavailable'),
+        );
     } else if (!store && id && version && (action === 'in' || action === 'out')) {
-      success = await punch(actor, id, action === 'in', version);
+      success = await punch(
+        actor,
+        id,
+        action === 'in',
+        version,
+        coordinates(field('lat'), field('lng'), field('accuracy')),
+      );
     } else {
       success = [
         'holiday',
@@ -70,6 +84,10 @@ export async function rosterAction(data: FormData) {
         ? 'duplicate'
         : action === 'draft'
           ? 'invalid'
-          : 'stale';
+          : action === 'in'
+            ? 'checkIn'
+            : action === 'entry'
+              ? 'entryError'
+              : 'stale';
   redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=${result}`);
 }

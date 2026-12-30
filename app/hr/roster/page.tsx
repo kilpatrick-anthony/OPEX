@@ -1,3 +1,6 @@
+import { Rules } from './rules';
+import { ClockIn, Alerts } from './device';
+import { policy } from '@/lib/rosterRules';
 import { Planning } from './planning';
 import { lateMinutes, offset as addDays } from '@/lib/rosterPlanning';
 import { ShiftControls } from './controls';
@@ -12,9 +15,18 @@ import { formId, isDate } from '@/lib/peopleDevelopmentDb';
 import { rosterAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Roster & time clock' };
+export const metadata = { manifest: '/roster.webmanifest', title: 'Roster & time clock' };
 
 const messages = new Map([
+  ['entry', 'Holiday hours recorded.'],
+  ['entryError', 'Check the available hours, payroll cut-off and unique reference. Refresh before retrying.'],
+  ['clearSeries', 'Removed the remaining dates in this series.'],
+  ['radius', 'Clock-in location saved.'],
+  ['coverage', 'Coverage rule updated.'],
+  [
+    'checkIn',
+    'Clock-in unsuccessful. Refresh and check your shift time and precise location. Contact your lead if needed.',
+  ],
   ['holiday', 'Holiday request submitted.'],
   ['grant', 'Holiday approved.'],
   ['decline', 'Holiday declined.'],
@@ -159,11 +171,14 @@ function ShiftRow({
           !shift.correction &&
           !shift.swap_state &&
           !shift.on_break &&
-          (started || (shift.can_start && !busy)) && (
+          (started || (shift.can_start && !busy)) &&
+          (!started && shift.restricted ? (
+            <ClockIn />
+          ) : (
             <button className="hr-button min-h-12" name="action" value={started ? 'out' : 'in'}>
               {started ? 'Clock out' : 'Clock in'}
             </button>
-          )
+          ))
         )}
       </form>
       <ShiftControls shift={shift} store={store} week={week} director={director} self={self} />
@@ -190,6 +205,7 @@ export default async function Roster({
     weekStart,
     weekEnd,
   );
+  const settings = await policy();
   const week = shifts.filter((row) => row.day >= weekStart && row.day <= weekEnd);
   const outside = shifts.filter((row) => row.day < weekStart || row.day > weekEnd);
   const busy = shifts.some((row) => row.clock_in && !row.clock_out);
@@ -272,9 +288,12 @@ export default async function Roster({
         </p>
         {!store && (
           <p className="mt-2 text-sm text-slate-600">
-            Clock-in opens one hour before each shift. Refresh this page when you’re ready to start.
+            Clock-in opens{' '}
+            {settings.early ? `${settings.early} minutes before each shift` : 'at the shift start'}. Refresh
+            this page when you’re ready to start.
           </p>
         )}
+        {!store && settings.alerts && <Alerts />}
         {store && weekEnd >= today && (
           <details key={`${store.id}-${weekStart}`} className="mt-4">
             <summary className="hr-button cursor-pointer">+ Add shift</summary>
@@ -328,6 +347,7 @@ export default async function Roster({
           </details>
         )}
       </section>
+      <Rules actor={actor} week={weekStart} store={store?.id ?? null} />
       <Planning actor={actor} week={weekStart} store={store?.id ?? null} rows={week} people={people} />
       <details className="hr-panel">
         <summary className="cursor-pointer font-semibold">
@@ -346,6 +366,10 @@ export default async function Roster({
                 required
               />
             </label>
+            <label>
+              Repeat weekly until (optional, up to one year)
+              <input type="date" name="until" min={today} />
+            </label>
             <button className="hr-button" name="action" value="away">
               Mark unavailable
             </button>
@@ -356,9 +380,15 @@ export default async function Roster({
           <form key={i} action={rosterAction} className="flex items-center justify-between gap-3 pt-3">
             <p>
               {label(entry.day)} · {entry.name}
+              {entry.recurring ? ' · Weekly' : ''}
             </p>
             <input type="hidden" name="week" value={weekStart} />
             <input type="hidden" name="day" value={entry.day} />
+            {!store && entry.recurring && entry.day >= today && (
+              <button className="hr-link py-2" name="action" value="clearSeries">
+                Remove this and future dates
+              </button>
+            )}
             {!store && entry.day >= today && (
               <button className="hr-link py-2" name="action" value="available">
                 Remove

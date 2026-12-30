@@ -46,6 +46,32 @@ export async function rosterDatabase() {
       scope text NOT NULL, person_id integer REFERENCES hr_people(id), day date NOT NULL,
       PRIMARY KEY(scope,person_id,day)
     )`,
+      sql`ALTER TABLE hr_unavailable ADD COLUMN IF NOT EXISTS series uuid`,
+      sql`CREATE TABLE IF NOT EXISTS hr_roster_policy (
+        scope text PRIMARY KEY, early integer NOT NULL CHECK(early BETWEEN 0 AND 240),
+        alerts boolean NOT NULL, revision integer NOT NULL DEFAULT 1
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_accrual_rates (
+        scope text, effective date, percent numeric(5,2) NOT NULL CHECK(percent BETWEEN 0 AND 100),
+        changed_by integer REFERENCES users(id), PRIMARY KEY(scope,effective)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_holiday_entries (
+        scope text,person_id integer REFERENCES hr_people(id), day date, reference text,
+        hours numeric(8,2) NOT NULL, created_by integer REFERENCES users(id), created_at timestamptz DEFAULT now(),
+        PRIMARY KEY(scope,person_id,reference)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_roster_radius (
+        scope text,store_id integer REFERENCES stores(id),lat double precision,lng double precision,
+        metres integer NOT NULL,PRIMARY KEY(scope,store_id)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_coverage (
+        scope text,store_id integer REFERENCES stores(id),weekday integer,opens time,closes time,
+        minimum integer NOT NULL, PRIMARY KEY(scope,store_id,weekday,opens)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_push_keys (scope text PRIMARY KEY,public_key text,secret text)`,
+      sql`CREATE TABLE IF NOT EXISTS hr_push_devices (
+        scope text, endpoint text, user_id integer REFERENCES users(id), keys jsonb, PRIMARY KEY(scope,endpoint)
+      )`,
       sql`CREATE TABLE IF NOT EXISTS hr_roster_templates (
         id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         scope text NOT NULL, store_id integer NOT NULL REFERENCES stores(id),
@@ -86,6 +112,7 @@ export type Shift = {
   ends: string;
   published: boolean;
   can_start: boolean;
+  restricted: boolean;
   version: number;
   person_id: number;
   on_break: string | null;
@@ -127,16 +154,17 @@ export async function rosterWeek(actor: HrActor, requested: number | null, start
       (SELECT partner.ends FROM hr_roster_shifts partner WHERE partner.id=r.swap_id) AS swap_end,
       p.name,s.name AS store, (starts AT TIME ZONE 'Europe/Dublin')::date::text AS day,
       starts, ends, published_at IS NOT NULL AS published, clock_in, clock_out,
-      now() BETWEEN starts - interval '1 hour' AND ends AS can_start
+      EXISTS(SELECT 1 FROM hr_roster_radius g WHERE g.scope=r.scope AND g.store_id=r.store_id) AS restricted,
+      now() BETWEEN starts - make_interval(mins=>coalesce((SELECT early FROM hr_roster_policy WHERE scope=${scope}),60)) AND ends AS can_start
       FROM hr_roster_shifts r JOIN stores s ON s.id=r.store_id JOIN hr_people p ON p.id=r.person_id
       WHERE r.scope=${scope} AND cancelled_at IS NULL
       AND (CASE WHEN ${Boolean(store)} THEN r.store_id=${store?.id ?? null}
            ELSE r.person_id=${actor.personId} AND published_at IS NOT NULL END)
       AND ((starts AT TIME ZONE 'Europe/Dublin')::date BETWEEN ${start}::date AND ${end}::date
         OR (${!store} AND (clock_in IS NOT NULL AND clock_out IS NULL
-            OR clock_in IS NULL AND now() BETWEEN starts - interval '1 hour' AND ends)))
+            OR clock_in IS NULL AND now() BETWEEN starts - make_interval(mins=>coalesce((SELECT early FROM hr_roster_policy WHERE scope=${scope}),60)) AND ends)))
       ORDER BY starts,p.name,r.id`,
-    sql`SELECT u.day::text,p.name FROM hr_unavailable u JOIN hr_people p ON p.id=u.person_id
+    sql`SELECT u.day::text,p.name,u.series IS NOT NULL AS recurring FROM hr_unavailable u JOIN hr_people p ON p.id=u.person_id
       WHERE u.scope=${scope} AND p.archived_at IS NULL AND u.day BETWEEN ${start}::date AND ${end}::date
       AND CASE WHEN ${Boolean(store)} THEN p.store_id=${store?.id ?? null}
         OR ${store?.id ?? null}=ANY(p.secondary_store_ids) ELSE p.id=${actor.personId} END ORDER BY u.day,p.name`,
@@ -144,7 +172,7 @@ export async function rosterWeek(actor: HrActor, requested: number | null, start
   return {
     stores,
     store,
-    unavailable: unavailable as { day: string; name: string }[],
+    unavailable: unavailable as { day: string; recurring: boolean; name: string }[],
     people: people as { id: number; name: string }[],
     shifts: shifts as Shift[],
   };
@@ -233,7 +261,13 @@ export async function changeShift(
   return rows.length === 1;
 }
 
-export async function punch(actor: HrActor, id: number, start: boolean, version: number) {
+export async function punch(
+  actor: HrActor,
+  id: number,
+  start: boolean,
+  version: number,
+  position?: { lat: number; lng: number; accuracy: number },
+) {
   if (!actor.personId) return false;
   const sql = await rosterDatabase();
   const [, rows] = await sql.transaction([
@@ -246,7 +280,13 @@ export async function punch(actor: HrActor, id: number, start: boolean, version:
       AND r.cancelled_at IS NULL AND r.published_at IS NOT NULL AND r.clock_out IS NULL
       AND r.version=${version} AND r.correction IS NULL AND r.on_break IS NULL AND r.swap_id IS NULL
       AND CASE WHEN ${start} THEN r.clock_in IS NULL
-        AND statement_timestamp() BETWEEN r.starts - interval '1 hour' AND r.ends
+        AND statement_timestamp() BETWEEN r.starts - make_interval(mins=>coalesce((SELECT early FROM hr_roster_policy WHERE scope=${scope}),60)) AND r.ends
+        AND NOT EXISTS (SELECT 1 FROM hr_roster_radius g WHERE g.scope=r.scope AND g.store_id=r.store_id
+          AND (${!position} OR ${position?.accuracy ?? 0}::float8>g.metres
+            OR 12742000*asin(sqrt(least(1.0,
+             sin(radians(g.lat-${position?.lat ?? 0}::float8)/2)^2 +
+             cos(radians(g.lat))*cos(radians(${position?.lat ?? 0}::float8))*
+             sin(radians(g.lng-${position?.lng ?? 0}::float8)/2)^2)))>g.metres))
         AND NOT EXISTS (SELECT 1 FROM hr_roster_shifts other WHERE other.scope=r.scope
           AND other.person_id=p.id AND other.clock_in IS NOT NULL AND other.clock_out IS NULL)
         ELSE r.clock_in IS NOT NULL END
