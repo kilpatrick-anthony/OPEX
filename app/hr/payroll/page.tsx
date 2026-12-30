@@ -8,6 +8,17 @@ import { dublinDate } from '@/lib/hrTypes';
 import { offset } from '@/lib/rosterPlanning';
 import { labels, money, period, prepare, saveItem } from '@/lib/payWeek';
 
+import { submitRun } from '@/lib/payRuns';
+
+async function submit(data: FormData) {
+  'use server';
+  const actor = await getHrActor();
+  if (!actor?.isDirector) redirect('/hr');
+  const range = period(String(data.get('date')), String(data.get('stores')));
+  const id = range && data.has('checked') && (await submitRun(actor, range, String(data.get('revision'))));
+  redirect('/hr/payroll/history?' + (id ? 'id=' + id : 'result=submit'));
+}
+
 async function save(data: FormData) {
   'use server';
   const actor = await getHrActor();
@@ -46,6 +57,9 @@ export default async function Payroll({
       title="Weekly payroll"
       description="Select the stores paid together by one employer. Each week runs Monday to Sunday."
     >
+      <Link className="hr-link" href="/hr/payroll/history">
+        Approvals &amp; pay history →
+      </Link>
       <form className="hr-panel grid gap-4">
         <label className="font-semibold">
           Week containing{' '}
@@ -74,7 +88,7 @@ export default async function Payroll({
             <p role="status" className="hr-panel">
               {q.result === 'saved'
                 ? 'Payroll draft updated.'
-                : 'Check the selected store, employee, date and amounts. Use a unique reference. Only one public holiday amount can be recorded per employee per date.'}
+                : 'Check for a pending or approved run in pay history. Check the selected store, employee, date and amounts. Use a unique reference. Only one public holiday amount can be recorded per employee per date.'}
             </p>
           )}
           <section className="hr-panel">
@@ -180,8 +194,9 @@ export default async function Payroll({
                   </a>
                 </p>
                 <p>
-                  For annual leave enter the hourly rate and confirmed hours for that date. Reconcile balances
-                  in the holiday ledger. For other payments enter the full amount.
+                  For annual leave enter the hourly rate and confirmed hours for that date. Approval deducts
+                  these hours automatically. Check the ledger for earlier manual entries. For other payments
+                  enter the full amount.
                 </p>
               </div>
               <label>
@@ -293,22 +308,30 @@ export default async function Payroll({
                 export.
               </p>
             ) : (
-              <form action="/hr/payroll/export" className="grid gap-4">
-                {fields}
-                <input type="hidden" name="revision" value={report.revision} />
-                <label>
-                  <input type="checkbox" name="checked" required /> I reviewed this employer’s staff, holiday
-                  benefits, sick pay, expenses and totals.
-                </label>
-                <div className="flex flex-wrap gap-4">
-                  <button className="hr-button" name="format" value="pdf">
-                    Download payroll PDF
+              <>
+                <form action={submit} className="grid gap-4">
+                  {fields}
+                  <input type="hidden" name="revision" value={report.revision} />
+                  <label>
+                    <input type="checkbox" name="checked" required /> I reviewed this employer’s staff,
+                    holiday benefits, sick pay, expenses and totals.
+                  </label>
+                  <button className="hr-button">Submit for approval</button>
+                </form>
+                <form action="/hr/payroll/export" className="flex flex-wrap gap-4 mt-4">
+                  {fields}
+                  <input type="hidden" name="revision" value={report.revision} />
+                  <label>
+                    <input type="checkbox" name="checked" required /> I reviewed the draft for export
+                  </label>
+                  <button className="hr-link" name="format" value="pdf">
+                    Draft PDF
                   </button>
                   <button className="hr-link" name="format" value="csv">
-                    Download accountant CSV
+                    Draft CSV
                   </button>
-                </div>
-              </form>
+                </form>
+              </>
             )}
           </section>
         </>

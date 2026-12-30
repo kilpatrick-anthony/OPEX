@@ -46,12 +46,26 @@ export function period(raw: string, ids: string) {
 }
 export type Period = NonNullable<ReturnType<typeof period>>;
 let ready: Promise<unknown> | undefined;
-async function database() {
+export async function payDatabase() {
   const sql = await rosterDatabase();
   await attendanceDatabase();
   ready ??= sql
     .transaction([
       sql`SELECT pg_advisory_xact_lock(56431972)`,
+      sql`CREATE TABLE IF NOT EXISTS hr_pay_runs(
+        id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, scope text NOT NULL, week_start date NOT NULL,
+        stores int[] NOT NULL, company text NOT NULL, report jsonb NOT NULL,
+        status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','returned','approved','reversed')),
+        submitted_by int NOT NULL REFERENCES users(id), submitted_at timestamptz NOT NULL DEFAULT now(),
+        reviewed_by int REFERENCES users(id), reviewed_at timestamptz, reason text,
+        reversed_by int REFERENCES users(id), reversed_at timestamptz)`,
+      sql`CREATE INDEX IF NOT EXISTS hr_pay_weeks ON hr_pay_runs(scope,week_start)`,
+      sql`CREATE TABLE IF NOT EXISTS hr_pay_slips(
+        id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY, run_id int NOT NULL REFERENCES hr_pay_runs(id),
+        person_id int NOT NULL REFERENCES hr_people(id), contents bytea NOT NULL,
+        posted_by int NOT NULL REFERENCES users(id), posted_at timestamptz NOT NULL DEFAULT now(),
+        withdrawn_by int REFERENCES users(id), withdrawn_at timestamptz)`,
+      sql`CREATE UNIQUE INDEX IF NOT EXISTS hr_pay_slip_active ON hr_pay_slips(run_id,person_id) WHERE withdrawn_at IS NULL`,
       sql`CREATE TABLE IF NOT EXISTS hr_pay_items(
  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,scope text NOT NULL,store_id int REFERENCES stores(id),
  person_id int REFERENCES hr_people(id),day date NOT NULL,kind text NOT NULL,base bigint NOT NULL,units integer NOT NULL,
@@ -71,12 +85,18 @@ async function database() {
 export async function saveItem(actor: HrActor, range: Period, data: FormData) {
   if (!actor.isDirector) return false;
   const get = (k: string) => String(data.get(k) ?? '').trim();
-  const sql = await database();
+  const sql = await payDatabase();
   const { stores, weekStart, weekEnd } = range;
+  const lock = sql`SELECT pg_advisory_xact_lock(56431972,1)`;
+  const editable = sql`NOT EXISTS(SELECT 1 FROM hr_pay_runs WHERE scope=${scope} AND week_start=${weekStart}
+    AND stores && ${stores}::int[] AND status IN ('pending','approved'))`;
   if (get('void')) {
-    const rows = await sql`UPDATE hr_pay_items SET voided_by=${actor.id},voided_at=now()
+    const [, rows] = await sql.transaction([
+      lock,
+      sql`UPDATE hr_pay_items SET voided_by=${actor.id},voided_at=now()
  WHERE scope=${scope} AND id=${formId(get('void'))} AND store_id=ANY(${stores}::int[])
- AND day BETWEEN ${weekStart} AND ${weekEnd} AND voided_at IS NULL RETURNING id`;
+ AND day BETWEEN ${weekStart} AND ${weekEnd} AND voided_at IS NULL AND ${editable} RETURNING id`,
+    ]);
     return rows.length === 1;
   }
   const person = formId(get('person')),
@@ -104,18 +124,20 @@ export async function saveItem(actor: HrActor, range: Period, data: FormData) {
     cap = cents(get('cap'));
   const amount = lineValue(kind, base, units, cap);
   if (!amount || units > 24000) return false;
-  const rows =
-    await sql`INSERT INTO hr_pay_items(scope,store_id,person_id,day,kind,base,units,cap,amount,reference,request_id,created_by)
+  const [, rows] = await sql.transaction([
+    lock,
+    sql`INSERT INTO hr_pay_items(scope,store_id,person_id,day,kind,base,units,cap,amount,reference,request_id,created_by)
  SELECT ${scope},s.id,p.id,${day}::date,${kind},${base},${units},${cap},${amount},${reference},${request},${actor.id}
  FROM hr_people p JOIN stores s ON s.id=${store} AND s.isactive
  WHERE (${request}::int IS NULL OR EXISTS (SELECT 1 FROM requests x WHERE x.id=${request} AND x.storeid=s.id
    AND x.status='approved' AND coalesce(x.reimbursable,true) AND round(x.amount::numeric*100)=${amount}
    AND x.createdat>=${weekStart}::date AND x.createdat<${weekEnd}::date+1))
- AND p.id=${person} AND (p.start_date IS NULL OR p.start_date<=${day}::date)
+ AND ${editable} AND p.id=${person} AND (p.start_date IS NULL OR p.start_date<=${day}::date)
  AND ((p.archived_at IS NULL AND p.store_id=s.id) OR EXISTS(SELECT 1 FROM hr_roster_shifts r
  WHERE r.scope=${scope} AND r.store_id=s.id AND r.person_id=p.id AND r.cancelled_at IS NULL
  AND (r.starts AT TIME ZONE 'Europe/Dublin')::date BETWEEN ${weekStart} AND ${weekEnd}))
- ON CONFLICT DO NOTHING RETURNING id`;
+ ON CONFLICT DO NOTHING RETURNING id`,
+  ]);
   return rows.length === 1;
 }
 type Item = {
@@ -221,7 +243,7 @@ export function summarise(p: Person, shifts: Shift[], items: Item[], sickness: S
 }
 export async function prepare(actor: HrActor, range: Period) {
   if (!actor.isDirector) return null;
-  const sql = await database();
+  const sql = await payDatabase();
   const { weekStart, weekEnd, stores } = range;
   const [locations, people, shifts, items, sickness, expenses] = await sql.transaction(
     [

@@ -80,6 +80,7 @@ export async function savingRules(actor: HrActor, data: FormData) {
     if (
       !person ||
       !reference ||
+      /^Payroll #/i.test(reference) ||
       reference.length > 100 ||
       !/^\d{1,5}(\.\d{1,2})?$/.test(hours) ||
       Number(hours) <= 0
@@ -126,6 +127,15 @@ export async function balances(actor: HrActor, store: number | null) {
   if (store ? !actor.isDirector : !actor.personId) return [];
   await workforceInputsDatabase();
   const sql = await rosterDatabase();
+  return balanceQuery(sql, store, actor.personId);
+}
+
+export function balanceQuery(
+  sql: Awaited<ReturnType<typeof rosterDatabase>>,
+  store: number | null,
+  person: number | null,
+  ids: number[] = [],
+) {
   const today = dublinDate();
   return sql`WITH base AS (
    SELECT p.id,p.name,i.holiday_remaining AS opening,i.week_start+6 AS cutoff
@@ -133,7 +143,9 @@ export async function balances(actor: HrActor, store: number | null) {
      SELECT holiday_remaining,week_start FROM hr_workforce_inputs WHERE person_id=p.id
        AND holiday_remaining IS NOT NULL AND week_start+6<${today}::date ORDER BY week_start DESC LIMIT 1
    ) i ON true
-   WHERE p.archived_at IS NULL AND CASE WHEN ${Boolean(store)} THEN p.store_id=${store} ELSE p.id=${actor.personId} END
+   WHERE CASE WHEN ${ids.length > 0} THEN p.id=ANY(${ids}::int[])
+      WHEN ${Boolean(store)} THEN p.store_id=${store} AND p.archived_at IS NULL
+      ELSE p.id=${person} AND p.archived_at IS NULL END
  )
  SELECT b.id,b.name,b.opening,b.cutoff::text,earn.accrued,earn.unrated,entries.delta,entries.details,entries.revision,
    CASE WHEN earn.unrated=0 THEN b.opening+earn.accrued+entries.delta END AS balance

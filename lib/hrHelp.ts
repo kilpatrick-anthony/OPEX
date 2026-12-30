@@ -12,11 +12,16 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  payslips: [
+    { title: 'Download your payslip', steps: ['Choose a week to download the PDF uploaded by payroll. Contact payroll if a week is missing or needs correction.'] },
+  ],
   payroll: [
     { title: 'Prepare weekly payroll', steps: [
       'Select one employer’s stores and the payroll week. Review pending shifts and rates in Roster. Sick pay follows home store. Check employer, certification and service in Attendance.',
-      'Confirm the public holiday benefit and eligibility for each date. Enter verified pay excluding overtime. Review annual leave against the holiday ledger separately.',
+      'Confirm the public holiday benefit and eligibility for each date. Enter verified pay excluding overtime. Approval posts annual leave to the holiday ledger. Check for previous manual deductions before submitting.',
       'Match approved reimbursements to the correct employee. Remove incorrect entries before replacing them. Confirm your review before downloading the gross payroll report.',
+      'Open Approvals & pay history. A second director or super admin approves the week. Return a pending run or reverse an approved run with a reason before correcting it.',
+      'After approval, check the recipient and publish one individual PDF per employee. Withdraw a PDF before replacing it.',
     ] },
   ],
   roster: [
