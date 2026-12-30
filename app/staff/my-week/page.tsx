@@ -53,19 +53,27 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
         <Link href="/staff/ideas" className="hr-link">{t('Berry Good Ideas')}</Link>
       </nav>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          {label:t('Shift tasks'), count:tasks.filter(task => task.status !== 'complete').length, target:'#task-' + tasks.find(task => task.status !== 'complete')?.id},
+          {label:t('HR items'), count:active.length, target:'#records'},
+          {label:t('Surveys open'), count:surveys.length, target:'#surveys'},
+        ].map(({label,count,target}) => {
+          const content = <><span className="text-sm text-slate-600">{label}</span>
+            <strong className="mt-1 block text-2xl tabular-nums">{count}</strong></>;
+          return count ? <a key={target} className="workspace-card p-3" href={target}>{content}</a>
+            : <div key={target} className="workspace-card p-3">{content}</div>;
+        })}
+      </div>
       <PulseCard pulse={pulse}/>
       {pendingDocuments.length > 0 && <section className="hr-panel"><h2 className="text-lg font-semibold">Documents awaiting your signature</h2><ul className="mt-2 space-y-2">{pendingDocuments.map(doc => <li key={doc.id}><Link className="hr-link" href={`/hr/documents?issue=${doc.id}#issue-${doc.id}`}>{doc.title}</Link></li>)}</ul></section>}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[[t('Shift tasks'),tasks.filter(t=>t.status!=='complete').length],[t('HR items'),active.length],[t('Surveys open'),surveys.length]].map(([label,count])=>
-          <div className="hr-panel" key={label}><p className="text-sm text-slate-600">{label}</p><p className="mt-1 text-3xl font-semibold text-violet-950">{count}</p></div>)}
-      </div>
       {(surveys.length > 0 || tasks.length > 0 || active.length > 0) && <section className="hr-panel">
         <h2 className="text-xl font-semibold">{t('Your next steps')}</h2>
         <ul className="mt-2 divide-y divide-slate-100">
-          {surveys.map(s => <li className="py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">{t('Closes {date}', {date:formatHrDate(locale, s.closes)})}</span></li>)}
+          {surveys.map((s,index) => <li id={index === 0 ? "surveys" : undefined} className="scroll-mt-32 py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">{t('Closes {date}', {date:formatHrDate(locale, s.closes)})}</span></li>)}
           {tasks.map(task => {
             const lesson = task.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
-            return <li className="scroll-mt-24 py-3" id={`task-${task.id}`} key={`task-${task.id}`}>
+            return <li className="scroll-mt-32 py-3" id={`task-${task.id}`} key={`task-${task.id}`}>
               <p className="font-medium">{task.shift ? `${t('Shift {n}', {n:task.shift})} · ` : ''}{task.shift ? t(task.title) : task.title}</p>
               <p className="text-sm text-slate-600">{t(task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do')}{task.shift && task.location && ` · ${task.location}`}</p>
               {task.status === 'open' && lesson && !task.quiz_passed_at &&
@@ -87,7 +95,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
                   <button className="hr-button" name="intent" value="ready">{t('Ready for sign-off')}</button></form>}
             </li>;
           })}
-          {active.map(record => <li key={`hr-${record.id}`} className="py-3"><Link className="hr-link" href={`/hr?person=${person?.id}#record-${record.id}`}>{record.title}</Link>
+          {active.map((record,index) => <li id={index === 0 ? "records" : undefined} key={`hr-${record.id}`} className="scroll-mt-32 py-3"><Link className="hr-link" href={`/hr?person=${person?.id}#record-${record.id}`}>{record.title}</Link>
             {record.due_date && <span className="ml-3 text-sm text-slate-600">{t('Due {date}', {date:formatHrDate(locale, record.due_date)})}</span>}</li>)}
         </ul>
       </section>}

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { HrNavigation } from '@/components/HrNavigation';
-import { hrAreas, hrDestinations, type HrDestination } from '@/lib/hrDestinations';
+import { hrDestinations } from '@/lib/hrDestinations';
 import type { HrActor } from '@/lib/hrAccess';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { getWorkforceOverview } from '@/lib/hrWorkforceDb';
@@ -8,55 +8,31 @@ import type { WorkforceSummary } from '@/lib/hrWorkforce';
 import { getMyHrOverview } from '@/lib/hrPersonalOverviewDb';
 import { PulseDashboard } from './pulse/pulseCard';
 
-const accents = {
-  start: 'bg-violet-100 text-violet-950',
-  people: 'bg-emerald-50 text-emerald-950',
-  voice: 'bg-rose-50 text-rose-950',
-  management: 'bg-sky-50 text-sky-950',
-};
-
-function HrTools({ items }: { items: HrDestination[] }) {
-  const t = getHrText();
-  const areas = Object.keys(hrAreas) as HrDestination['area'][];
-  const groups = areas.map(area => ({
-    area, links: items.filter(item => item.area === area),
-  })).filter(group => group.links.length);
-  const columns = groups.length === 4 ? 'xl:grid-cols-4' : groups.length === 3 ? 'lg:grid-cols-3' : '';
-
-  return <nav aria-label={t('HR navigation')} className={`mb-6 grid gap-4 sm:grid-cols-2 ${columns}`}>
-    {groups.map(({ area, links }) => (
-      <section key={area} className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <h2 className={`px-4 py-3 font-semibold ${accents[area]}`}>{t(hrAreas[area])}</h2>
-        <ul className="divide-y divide-slate-100">
-          {links.map(item => (
-            <li key={item.key}>
-              <Link href={item.href} className="flex min-h-11 items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-slate-800 hover:bg-violet-50 hover:text-violet-900 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-600">
-                <span className="break-words">{t(item.label)}</span>
-                <span aria-hidden="true" className="text-violet-700">→</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))}
-  </nav>;
-}
+import { HrTools } from './tools';
+import { getCompany } from '@/lib/companyServer';
 
 export async function HrDashboard({ role, actor }: { role: string; actor: HrActor }) {
   const locale = getHrLocale();
   const t = getHrText(locale);
   const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
-  const [personal, workforce] = await Promise.all([
+  const [{company}, personal, workforce] = await Promise.all([
+    getCompany(),
     getMyHrOverview(),
     actor.isDirector || actor.stores.length ? getWorkforceOverview(actor) : null,
   ]);
-  return <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
+  return <div className="min-h-screen bg-slate-50 text-slate-950">
     <HrNavigation />
-    <main lang={locale} className="mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:py-9">
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight text-violet-950">{t('HR Dashboard')}</h1>
+    <main lang={locale} className="hr-overview mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:py-9">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold tracking-tight">{company.hr === 'HR' ? t('HR Dashboard') : company.hr}</h1>
+        <div className="flex flex-wrap gap-2">
+          {workforce && personal && <a className="workspace-card px-4 py-3 text-sm font-medium" href="#personal-heading">{t('My overview')} ↓</a>}
+          <Link className="brand-bar rounded-xl px-4 py-3 text-sm font-semibold" href="/staff/my-week">{t('My Week')} →</Link>
+        </div>
+      </div>
       {workforce && <WorkforceSummaryCards workforce={workforce} director={actor.isDirector} />}
       {!workforce && personal && <PersonalOverview overview={personal}/>}
-      <HrTools items={tiles} />
+      <HrTools items={tiles} locale={locale} />
       <PulseDashboard actor={actor}/>
       {workforce && <WorkforceDetails workforce={workforce} director={actor.isDirector} />}
       {workforce && personal && <PersonalOverview overview={personal}/>}
@@ -85,26 +61,26 @@ function PersonalOverview({ overview }: {
   return <section aria-labelledby="personal-heading" className="mb-7 space-y-3">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 id="personal-heading" className="text-xl font-semibold text-violet-950">{t('My overview')}</h2>
+        <h2 id="personal-heading" className="scroll-mt-32 text-xl font-semibold text-slate-950">{t('My overview')}</h2>
         <p className="mt-1 text-sm text-slate-600">{person.name}{person.title && ` · ${person.title}`} · {person.store ?? t('Field based')}
           {person.secondaryStores.length > 0 && ` · ${person.secondaryStores.join(', ')}`}</p>
       </div>
-      <Link href={profile} className="text-sm font-semibold text-violet-800 hover:underline">{t('My Profile')}</Link>
+      <Link href={profile} className="text-sm font-semibold text-slate-800 underline underline-offset-2 hover:underline">{t('My Profile')}</Link>
     </div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 shadow-sm">
-        <p className="text-sm font-medium text-violet-900">{t('Holiday hours remaining')}</p>
-        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-violet-950">{holiday ? formatHours(holiday.remaining) : '—'}</p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">{holidayDetail}</p>
-        {holiday?.newerWeekMissing && <p className="mt-1 text-xs font-medium text-amber-900">{t('Awaiting latest payroll update')}</p>}
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="brand-bar col-span-2 rounded-2xl p-4 lg:col-span-1">
+        <p className="text-sm font-medium">{t('Holiday hours remaining')}</p>
+        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{holiday ? formatHours(holiday.remaining) : '—'}</p>
+        <p className="mt-1 text-xs leading-relaxed text-white/90">{holidayDetail}</p>
+        {holiday?.newerWeekMissing && <p className="mt-1 text-xs font-medium text-amber-100">{t('Awaiting latest payroll update')}</p>}
       </div>
+      <Metric label={t('Documents awaiting signature')} value={String(awaitingSignature)}
+        detail={t('Review and sign your documents')} href="/hr/documents"/>
       <Metric label={t('My punctuality')} value={t('{n} late shifts', {n:weekly.lateShifts})} detail={lateDetail}/>
       <Metric label={t('My sick days')} value={`${annual.paid} / ${annual.unpaid}`}
         detail={`${t('Paid / unpaid this year')} · ${weekly.paid} / ${weekly.unpaid} ${t('last payroll week')}`}/>
       <Metric label={t('My training & documentation')} value={training.total ? `${training.current} / ${training.total}` : '—'}
         detail={training.total ? t('Current shared records') : t('No shared records yet')} href={profile}/>
-      <Metric label={t('Documents awaiting signature')} value={String(awaitingSignature)}
-        detail={t('Review and sign your documents')} href="/hr/documents"/>
       <Metric label={t('Length of employment')} value={service === null ? '—' : `${(service / 365.2425).toFixed(1)} ${t('yr')}`}
         detail={person.startDate ? t('Start date {date}', {date:formatHrDate(locale,person.startDate)}) : t('Start date not recorded')} href={profile}/>
     </div>
@@ -114,17 +90,17 @@ function PersonalOverview({ overview }: {
       {annual.pending > 0 && <span>{annual.pending} {t('attendance entries awaiting review this year')}</span>}
     </div>
     <p className="px-1 text-xs leading-relaxed text-slate-500">{t('Attendance figures reflect records entered so far. Holiday hours reflect the recorded payroll balance. Contact HR if you believe a figure needs updating.')}</p>
-    {training.items.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="text-sm font-semibold text-violet-950">{t('My upcoming and outstanding items')}</h3>
+    {training.items.length > 0 && <div className="workspace-card min-w-0 p-3 sm:p-4">
+      <h3 className="text-sm font-semibold text-slate-950">{t('My upcoming and outstanding items')}</h3>
       <ul className="mt-2 divide-y divide-slate-100">
         {training.items.slice(0, 4).map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <Link className="font-medium text-violet-800 hover:underline" href={`${profile}#record-${item.id}`}>{t(item.title)}</Link>
+          <Link className="font-medium text-slate-800 underline underline-offset-2 hover:underline" href={`${profile}#record-${item.id}`}>{t(item.title)}</Link>
           <span className={item.urgency === 'Overdue' ? 'text-xs font-medium text-red-700' : 'text-xs text-slate-600'}>
             {t(item.urgency)}{item.due_date && ` · ${formatHrDate(locale,item.due_date)}`}
           </span>
         </li>)}
       </ul>
-      {training.items.length > 4 && <Link className="mt-2 inline-block text-sm font-medium text-violet-800 hover:underline" href={profile}>{t('View all')} ({training.items.length})</Link>}
+      {training.items.length > 4 && <Link className="mt-2 inline-block text-sm font-medium text-slate-800 underline underline-offset-2 hover:underline" href={profile}>{t('View all')} ({training.items.length})</Link>}
     </div>}
   </section>;
 }
@@ -151,14 +127,14 @@ function WorkforceSummaryCards({ workforce, director }: WorkforceProps) {
 
   return <section aria-labelledby="workforce-heading" className="mb-7 space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="workforce-heading" className="text-lg font-semibold text-violet-950">{director ? 'Group workforce' : 'Your stores'}</h2>
+      <h2 id="workforce-heading" className="text-lg font-semibold text-slate-950">{director ? 'Group workforce' : 'Your stores'}</h2>
       <span className="text-xs text-slate-500">As of <time dateTime={workforce.today}>{workforce.today.split('-').reverse().join('/')}</time></span>
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {cards.map((card) => <Link key={card.label} href={card.href}
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600">
+        className="workspace-card min-w-0 p-3 sm:p-4 hover:border-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600">
         <p className="text-sm font-medium text-slate-600">{card.label}</p>
-        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-violet-950">{card.value}</p>
+        <p className={`mt-2 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl ${card.href === '/hr/compliance' && total.overdueCompliance ? 'text-red-700' : ''}`}>{card.value}</p>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">{card.detail}</p>
       </Link>)}
     </div>
@@ -170,10 +146,10 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
   const { total, locations, week } = workforce;
   return <section className="mb-7 space-y-3">
     <details className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-violet-950 hover:bg-violet-50">{t('Staff and turnover by store')}</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-violet-50">{t('Staff and turnover by store')}</summary>
       <div className="overflow-x-auto">
-        <table className="w-full whitespace-nowrap text-left text-sm">
-          <thead className="bg-violet-50 text-xs font-semibold text-violet-950">
+        <table className="store-report w-full whitespace-nowrap text-left text-sm">
+          <thead className="bg-violet-50 text-xs font-semibold text-slate-950">
             <tr>
               <th scope="col" className="px-4 py-3">Home store</th>
               <th scope="col" className="px-4 py-3 text-right">Active</th>
@@ -186,14 +162,14 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
           <tbody className="divide-y divide-slate-100">
             {locations.map(({ id, name, inactive, summary }) => <tr key={id}>
               <th scope="row" className="px-4 py-3 font-medium">
-                <Link className="text-violet-800 hover:underline" href={`/hr?view=people&location=${id}`}>{name}</Link>
+                <Link className="text-slate-800 underline underline-offset-2 hover:underline" href={`/hr?view=people&location=${id}`}>{name}</Link>
                 {inactive && <span className="ml-2 text-xs text-slate-500">(inactive location)</span>}
               </th>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.active}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.recentJoiners}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.recentLeavers}</td>
-              <td className="px-4 py-3 text-right tabular-nums" title={summary.incompleteHistory ? 'Employment dates incomplete' : undefined}>{turnoverLabel(summary)}</td>
-              <td className={`px-4 py-3 text-right tabular-nums ${summary.overdueCompliance ? 'font-semibold text-red-700' : ''}`}>{summary.overdueCompliance}</td>
+              <td data-label="Active" className="px-4 py-3 text-right tabular-nums">{summary.active}</td>
+              <td data-label="Joined (30d)" className="px-4 py-3 text-right tabular-nums">{summary.recentJoiners}</td>
+              <td data-label="Left (30d)" className="px-4 py-3 text-right tabular-nums">{summary.recentLeavers}</td>
+              <td data-label="Turnover (12m)" className="px-4 py-3 text-right tabular-nums" title={summary.incompleteHistory ? 'Employment dates incomplete' : undefined}>{turnoverLabel(summary)}</td>
+              <td data-label="Overdue records" className={`px-4 py-3 text-right tabular-nums ${summary.overdueCompliance ? 'font-semibold text-red-700' : ''}`}>{summary.overdueCompliance}</td>
             </tr>)}
           </tbody>
         </table>
@@ -206,10 +182,10 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
       </p>
     </details>
     <div className="flex flex-wrap items-baseline justify-between gap-2 pt-3">
-      <h3 className="text-base font-semibold text-violet-950">Attendance, retention & leave</h3>
+      <h3 className="text-base font-semibold text-slate-950">Attendance, retention & leave</h3>
       <span className="text-xs text-slate-500">Payroll week {shortDate(week.weekStart)} – {shortDate(week.weekEnd)}</span>
     </div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <Metric label="Punctuality" value={`${total.weeklyTotals.lateShifts} shifts`}
         detail={`${total.weeklyTotals.lateMinutes} minutes late · ${total.weeklyTotals.pending} attendance entries pending review`}
         href={director ? '/hr/attendance?date=' + week.weekStart : undefined}/>
@@ -224,10 +200,10 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
         href={director ? '/hr/workforce-inputs' : undefined}/>
     </div>
     <details className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-violet-950 hover:bg-violet-50">{t('Attendance, training and leave by store')}</summary>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-violet-50">{t('Attendance, training and leave by store')}</summary>
       <div className="overflow-x-auto">
-        <table className="w-full whitespace-nowrap text-left text-sm">
-          <thead className="bg-violet-50 text-xs font-semibold text-violet-950">
+        <table className="store-report w-full whitespace-nowrap text-left text-sm">
+          <thead className="bg-violet-50 text-xs font-semibold text-slate-950">
             <tr>
               <th scope="col" className="px-4 py-3">Home store</th>
               <th scope="col" className="px-4 py-3 text-right">Late shifts / min</th>
@@ -241,14 +217,14 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {locations.map(({ id, name, summary }) => <tr key={id}>
-              <th scope="row" className="px-4 py-3 font-medium"><Link className="text-violet-800 hover:underline" href={`/hr?view=people&location=${id}`}>{name}</Link></th>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.weeklyTotals.lateShifts} / {summary.weeklyTotals.lateMinutes}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.weeklyTotals.paid} / {summary.weeklyTotals.unpaid}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{summary.annualTotals.paid} / {summary.annualTotals.unpaid}</td>
-              <td className="px-4 py-3 text-right tabular-nums">{percentage(summary.absenceRate)}<span className="block text-xs text-slate-500">{summary.rosterCovered}/{summary.rosterExpected} rosters</span></td>
-              <td className="px-4 py-3 text-right tabular-nums">{tenure(summary)}<span className="block text-xs text-slate-500">{summary.tenureCovered}/{summary.active} dated</span></td>
-              <td className="px-4 py-3 text-right tabular-nums">{percentage(summary.active ? summary.compliant / summary.active * 100 : null)}<span className="block text-xs text-slate-500">{summary.compliant}/{summary.active} staff</span></td>
-              <td className="px-4 py-3 text-right tabular-nums">{holiday(summary, 'holidayAccrued')} / {holiday(summary, 'holidayRemaining')}<span className="block text-xs text-slate-500">{summary.holidayCovered}/{summary.active} balances</span></td>
+              <th scope="row" className="px-4 py-3 font-medium"><Link className="text-slate-800 underline underline-offset-2 hover:underline" href={`/hr?view=people&location=${id}`}>{name}</Link></th>
+              <td data-label="Late shifts / min" className="px-4 py-3 text-right tabular-nums">{summary.weeklyTotals.lateShifts} / {summary.weeklyTotals.lateMinutes}</td>
+              <td data-label="Sick days (P / U)" className="px-4 py-3 text-right tabular-nums">{summary.weeklyTotals.paid} / {summary.weeklyTotals.unpaid}</td>
+              <td data-label="Sick days YTD (P / U)" className="px-4 py-3 text-right tabular-nums">{summary.annualTotals.paid} / {summary.annualTotals.unpaid}</td>
+              <td data-label="Absence rate" className="px-4 py-3 text-right tabular-nums">{percentage(summary.absenceRate)}<span className="block text-xs text-slate-500">{summary.rosterCovered}/{summary.rosterExpected} rosters</span></td>
+              <td data-label="Average service" className="px-4 py-3 text-right tabular-nums">{tenure(summary)}<span className="block text-xs text-slate-500">{summary.tenureCovered}/{summary.active} dated</span></td>
+              <td data-label="Fully compliant" className="px-4 py-3 text-right tabular-nums">{percentage(summary.active ? summary.compliant / summary.active * 100 : null)}<span className="block text-xs text-slate-500">{summary.compliant}/{summary.active} staff</span></td>
+              <td data-label="Holiday accrued / remaining" className="px-4 py-3 text-right tabular-nums">{holiday(summary, 'holidayAccrued')} / {holiday(summary, 'holidayRemaining')}<span className="block text-xs text-slate-500">{summary.holidayCovered}/{summary.active} balances</span></td>
             </tr>)}
           </tbody>
         </table>
@@ -256,7 +232,7 @@ function WorkforceDetails({ workforce, director }: WorkforceProps) {
       <div className="space-y-2 border-t border-slate-100 px-4 py-3 text-xs leading-relaxed text-slate-500">
         <p>Attendance figures reflect recorded verified lates and confirmed paid/unpaid sickness only, allocated by recorded home store. Zero recorded events can reflect missing reports. Absence rate is confirmed sick hours divided by approved scheduled hours, including hours missed through illness. A dash indicates missing coverage, pending sickness, inconsistent hours or no scheduled hours.</p>
         <p>Average service uses known start dates. Compliance requires current core records (employment contract, handbook, identity, fitness to work, HACCP Level 2 and allergens), plus applicable recorded requirements and permissions. Explicit exemptions count as satisfied. Holiday totals show recorded approved balances for active staff at the displayed payroll cutoff, including partial coverage.</p>
-        {director && <Link className="font-semibold text-violet-800 hover:underline" href="/hr/workforce-inputs">Enter or correct approved roster and holiday figures</Link>}
+        {director && <Link className="font-semibold text-slate-800 underline underline-offset-2 hover:underline" href="/hr/workforce-inputs">Enter or correct approved roster and holiday figures</Link>}
       </div>
     </details>
   </section>;
@@ -281,10 +257,10 @@ function holiday(summary: WorkforceSummary, key: 'holidayAccrued' | 'holidayRema
 function Metric({ label, value, detail, href }: { label: string; value: string; detail: string; href?: string }) {
   const contents = <>
     <p className="text-sm font-medium text-slate-600">{label}</p>
-    <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-violet-950">{value}</p>
+    <p className="mt-2 text-xl sm:text-2xl font-semibold tabular-nums tracking-tight text-slate-950">{value}</p>
     <p className="mt-1 text-xs leading-relaxed text-slate-500">{detail}</p>
   </>;
-  const style = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
+  const style = 'workspace-card min-w-0 p-3 sm:p-4';
   return href ? <Link className={style + ' hover:border-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600'} href={href}>{contents}</Link> :
     <div className={style}>{contents}</div>;
 }
