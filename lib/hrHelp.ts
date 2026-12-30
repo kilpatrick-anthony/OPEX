@@ -12,6 +12,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  roster: [
+    { title: 'Find shifts and record time', steps: [
+      'Open My shifts with your personal login. Choose Clock in when you start and Clock out when you finish. Report missed punches to your store lead.',
+      'Store leads and directors can choose a store, add draft shifts and publish them. An earlier finish time means the following day.',
+      'To replace a shift before clock-in, cancel it and publish the replacement. Tell the employee about any change.',
+    ] },
+  ],
   week: [
     { title: 'Find my tasks, training and notices', steps: [
       'Open My Week and check Your next steps for shift tasks, HR items and open surveys.',

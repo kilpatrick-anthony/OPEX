@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { neon } from '@neondatabase/serverless';
 import { defaults, parseCompany, type Company } from './company';
 
-const scope = process.env.VERCEL_ENV === 'preview'
+export const scope = process.env.VERCEL_ENV === 'preview'
   ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
   : process.env.VERCEL_ENV || 'development';
 

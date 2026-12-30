@@ -3,6 +3,7 @@ import type { HrActor } from '@/lib/hrAccess';
 const sections = {
   recruitment: { label: 'Recruitment', area: 'people' },
   dashboard: { label: 'HR Dashboard', area: 'start' },
+  roster: { label: 'Roster & time clock', area: 'start' },
   week: { label: 'My Week', area: 'start' },
   people: { label: 'People Overview', area: 'people' },
   profile: { label: 'My Profile', area: 'start' },
@@ -54,6 +55,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
 
   if (actor) {
     items.unshift(destination('dashboard','/hr',true,true));
+    if (overview || actor.personId) items.push(destination('roster', '/hr/roster'));
     if (overview) {
       items.push({
         ...destination('people','/hr?view=people',true),

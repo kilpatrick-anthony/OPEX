@@ -49,6 +49,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
   return (
     <StaffInputShell title="My Week" description="Your next steps, store updates and shift guides.">
       <nav className="flex flex-wrap gap-4 text-sm">
+        {person && <Link href="/hr/roster" className="hr-link">{t('Roster & time clock')}</Link>}
         {person && <Link href="/hr" className="hr-link">{t('My HR overview')}</Link>}
         <Link href="/staff/ideas" className="hr-link">{t('Berry Good Ideas')}</Link>
       </nav>
