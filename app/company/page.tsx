@@ -62,7 +62,7 @@ const messages = new Map([
 
 export default async function Settings({ searchParams }: { searchParams: { result?: string } }) {
   await requireAdmin();
-  const { company, revision } = await getCompany();
+  const { company, revision, initial } = await getCompany();
   const settings = await policy().catch(() => null);
   const sql = settings ? await rosterDatabase() : null;
   const rates = sql
@@ -80,7 +80,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
           : messages.get(searchParams.result || '')}
       </p>
       <Link href="/company/directory" className="hr-link inline-block py-3">My company directory →</Link>
-      <BrandEditor key={revision} initial={company} revision={revision} submit={update} />
+      <BrandEditor key={revision} initial={company} resetBrand={initial} revision={revision} submit={update} />
       {settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">
           <h2 className="text-lg font-semibold">Roster settings</h2>

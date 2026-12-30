@@ -1,0 +1,88 @@
+'use client';
+import { useState, type FormEvent } from 'react';
+import { setupLocations, type Company } from '@/lib/company';
+
+export function SetupKit({ id, origin, company }: { id: string; origin: string; company: Company }) {
+  const [error, setError] = useState('');
+  function download(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const adminName = String(data.get('adminName')).trim();
+    const email = String(data.get('email')).trim();
+    const locations = setupLocations(String(data.get('locations')));
+    if (!locations || !adminName || !/^\S+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Check the administrator details and enter 1–100 unique locations, up to 80 characters each.');
+      return;
+    }
+    setError('');
+    const kit = { version: 1, id, origin, brand: company, adminName, email, locations: locations.join('\n') };
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(kit, null, 2)], { type: 'application/json' }));
+    link.download = 'client-setup.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  return (
+    <details className="mt-4 border-t pt-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Set up a new portal</summary>
+      {!origin ? (
+        <p className="mt-3">Edit the profile to add the new portal’s HTTPS address first.</p>
+      ) : (
+        <>
+          <p className="mt-3">
+            Prepare a setup file for {company.name} at {origin}. The file includes this profile’s branding and
+            the details below. Keep it private.
+          </p>
+          <form onSubmit={download} className="hr-form">
+            <label>
+              First administrator
+              <input required maxLength={100} name="adminName" autoComplete="off" />
+            </label>
+            <label>
+              Administrator email
+              <input type="email" name="email" maxLength={254} required autoComplete="off" />
+            </label>
+            <label className="sm:col-span-2">
+              Locations, one per line
+              <textarea name="locations" required rows={3} maxLength={8100} />
+            </label>
+            <p className="sm:col-span-2">
+              Starting budgets are zero. The first administrator has access to every workspace.
+            </p>
+            {error && (
+              <p role="alert" className="sm:col-span-2 text-red-700">
+                {error}
+              </p>
+            )}
+            <button className="hr-button justify-center sm:col-span-2">Download setup file</button>
+          </form>
+          <h3 className="mt-5 font-semibold">Deployment steps</h3>
+          <ol className="list-decimal pl-5 mt-2 space-y-3">
+            <li>
+              Use a separate deployment and an empty Neon database. Set these server variables for the setup
+              command and deployment.
+              <code className="block my-2 whitespace-pre-wrap rounded-lg bg-slate-100 p-3 break-all">
+                CLIENT_PROFILE_ID={id}
+                {'\n'}NEXTAUTH_URL={origin}
+              </code>
+              Set CLIENT_DATABASE_URL to the new database connection and leave DATABASE_URL unset.
+            </li>
+            <li>
+              In a private terminal, set FIRST_ADMIN_PASSWORD for setup only (16 or more characters, up to 72
+              bytes). From the repository root with Node 24 and dependencies installed, run
+              <code className="block my-2 rounded-lg bg-slate-100 p-3">
+                node scripts/setup-client.mjs /path/to/client-setup.json
+              </code>
+              Clear FIRST_ADMIN_PASSWORD after setup and keep the file outside the repository.
+            </li>
+            <li>
+              Set a unique random NEXTAUTH_SECRET of at least 32 characters on the deployment. Set any public
+              app URL to {origin}. Deploy, sign in at the new address and review the locations, budgets and
+              roster settings.
+            </li>
+          </ol>
+        </>
+      )}
+    </details>
+  );
+}

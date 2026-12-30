@@ -1,5 +1,5 @@
 import 'server-only';
-import { neon } from '@neondatabase/serverless';
+import { workspaceSql } from './workspaceDb';
 import { scope } from '@/lib/companyServer';
 import { getInternalUser } from '@/lib/internalUser';
 import { parseCompany, portalOrigin, type Company } from '@/lib/company';
@@ -9,7 +9,7 @@ let ready: Promise<unknown> | undefined;
 async function directory() {
   const user = await getInternalUser();
   if (user?.role !== 'super_admin') redirect('/portal');
-  const sql = neon(process.env.DATABASE_URL!);
+  const sql = await workspaceSql();
   ready ??= sql
     .transaction([
       sql`SELECT pg_advisory_xact_lock(56431978)`,

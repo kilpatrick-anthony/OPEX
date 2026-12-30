@@ -1,14 +1,12 @@
 import 'server-only';
 
-import { neon } from '@neondatabase/serverless';
+import { workspaceSql } from './workspaceDb';
 import { dublinDate } from '@/lib/hrTypes';
 
 let ready: Promise<unknown> | undefined;
 
 export async function staffInputDatabase() {
-  const connection = process.env.DATABASE_URL;
-  if (!connection) throw new Error('DATABASE_URL is required for staff input.');
-  const sql = neon(connection);
+  const sql = await workspaceSql();
   ready ??= sql.transaction([
     sql`SELECT pg_advisory_xact_lock(56431903)`,
     sql`CREATE TABLE IF NOT EXISTS staff_feedback (

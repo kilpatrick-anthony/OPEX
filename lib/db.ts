@@ -1,24 +1,7 @@
 import { photoId } from '@/lib/oakerPhotos';
-import { neon } from '@neondatabase/serverless';
+import { dedicated, workspaceSql as getSql } from './workspaceDb';
 import { OAKER_ANSWERS, OAKER_QUESTIONS, calculateOakerRating, type OakerAnswer, type OakerMode, type OakerQuestion, type OakerQuestionStats, type OakerRating } from '@/lib/oaker';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, serializePortalAccess, type PortalKey } from '@/lib/portalAccess';
-
-function makeSql() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL is required to use database operations.');
-  }
-  return neon(connectionString);
-}
-
-let _sql: ReturnType<typeof makeSql> | null = null;
-
-function getSql(): ReturnType<typeof makeSql> {
-  if (!_sql) {
-    _sql = makeSql();
-  }
-  return _sql;
-}
 
 let schemaReady: Promise<void> | null = null;
 let requiredMigrationsReady: Promise<void> | null = null;
@@ -165,7 +148,7 @@ const REQUEST_SELECT_LIST = `
 `;
 
 export async function ensureSchema() {
-  const sql = getSql();
+  const sql = await getSql();
   await Promise.all([
     sql`CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL, title TEXT, storeId INTEGER, budget REAL NOT NULL DEFAULT 0, portalAccess TEXT NOT NULL DEFAULT 'opex,oaker', createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
     sql`CREATE TABLE IF NOT EXISTS stores (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, budget REAL NOT NULL DEFAULT 0, createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`,
@@ -202,13 +185,12 @@ export async function ensureSchema() {
     sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`,
     sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`,
     sql`CREATE UNIQUE INDEX IF NOT EXISTS oaker_inspections_importkey_idx ON oaker_inspections (importKey)`,
-    sql`INSERT INTO stores (name, budget) VALUES ('Warehouse', 10000) ON CONFLICT (name) DO NOTHING`,
   ]);
-  await consolidateFieldLocations(sql);
+  if (!dedicated) await consolidateFieldLocations(sql);
   await seedOakerQuestions(sql);
 }
 
-async function consolidateFieldLocations(sql: ReturnType<typeof getSql>) {
+async function consolidateFieldLocations(sql: Awaited<ReturnType<typeof getSql>>) {
   await sql`INSERT INTO stores (name, budget) VALUES ('Warehouse', 10000) ON CONFLICT (name) DO NOTHING`;
   await sql`
     UPDATE requests r
@@ -258,7 +240,7 @@ async function ensureSchemaOnce() {
 async function ensureRequiredMigrationsOnce() {
   if (!requiredMigrationsReady) {
     requiredMigrationsReady = (async () => {
-      const sql = getSql();
+      const sql = await getSql();
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS portalAccess TEXT NOT NULL DEFAULT 'opex,oaker'`;
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS canManageOakerQuestions BOOLEAN NOT NULL DEFAULT false`;
       await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS isOfficialOakerChecker BOOLEAN NOT NULL DEFAULT false`;
@@ -278,7 +260,7 @@ async function ensureRequiredMigrationsOnce() {
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS sortOrder INTEGER NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`;
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`;
-      await consolidateFieldLocations(sql);
+      if (!dedicated) await consolidateFieldLocations(sql);
       await seedOakerQuestions(sql);
     })().catch((err) => {
       requiredMigrationsReady = null;
@@ -288,7 +270,7 @@ async function ensureRequiredMigrationsOnce() {
   await requiredMigrationsReady;
 }
 
-async function seedOakerQuestions(sql: ReturnType<typeof getSql>) {
+async function seedOakerQuestions(sql: Awaited<ReturnType<typeof getSql>>) {
   for (const question of OAKER_QUESTIONS) {
     await sql`
       INSERT INTO oaker_questions (id, section, standard, weighting, active, expressPinned, sortOrder)
@@ -300,7 +282,7 @@ async function seedOakerQuestions(sql: ReturnType<typeof getSql>) {
 
 export async function getUserByEmail(email: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
 
   const result = await sql`
     SELECT id, name, email, password, role, title, storeid as "storeId", portalaccess as "portalAccess", canmanageoakerquestions as "canManageOakerQuestions", isofficialoakerchecker as "isOfficialOakerChecker", isactive as "isActive"
@@ -313,7 +295,7 @@ export async function getUserByEmail(email: string) {
 
 export async function getUserById(id: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     SELECT id, name, email, password, role, title, storeid as "storeId", portalaccess as "portalAccess", canmanageoakerquestions as "canManageOakerQuestions", isofficialoakerchecker as "isOfficialOakerChecker", isactive as "isActive"
     FROM users
@@ -325,13 +307,13 @@ export async function getUserById(id: number) {
 
 export async function updateUserPassword(userId: number, passwordHash: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET password = ${passwordHash} WHERE id = ${userId}`;
 }
 
 export async function updateUserProfile(userId: number, data: { name: string; email: string; title?: string | null }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     UPDATE users
     SET name = ${data.name}, email = ${data.email.toLowerCase()}, title = ${data.title ?? null}
@@ -348,7 +330,7 @@ function normalizeUserPortalAccess(value: unknown): PortalKey[] {
 
 export async function createUser(data: { name: string; email: string; password: string; role: 'employee' | 'field_team' | 'manager' | 'director' | 'super_admin'; title?: string | null; storeId: number | null; portalAccess?: PortalKey[] }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const portalAccess = serializePortalAccess(data.portalAccess ?? DEFAULT_PORTAL_ACCESS);
   const result = await sql`
     INSERT INTO users (name, email, password, role, title, storeId, portalAccess)
@@ -361,7 +343,7 @@ export async function createUser(data: { name: string; email: string; password: 
 
 export async function getStores() {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
 
   const result = await sql`
     SELECT
@@ -398,14 +380,14 @@ export async function getStores() {
 
 export async function getStoreByName(name: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`SELECT * FROM stores WHERE LOWER(name) = ${name.toLowerCase()} AND isActive = true LIMIT 1`;
   return result[0] as Store | undefined;
 }
 
 export async function updateUserStoreAssignment(userId: number, storeId: number | null) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET storeId = ${storeId} WHERE id = ${userId}`;
 }
 
@@ -417,7 +399,7 @@ export async function createNotification(data: {
   message: string;
 }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`
     INSERT INTO notifications (userId, requestId, type, title, message, isRead)
     VALUES (${data.userId}, ${data.requestId}, ${data.type}, ${data.title}, ${data.message}, false)
@@ -426,7 +408,7 @@ export async function createNotification(data: {
 
 export async function getNotificationsByUser(userId: number, limit = 25): Promise<NotificationRecord[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql.query(
     `SELECT
       n.id,
@@ -448,7 +430,7 @@ export async function getNotificationsByUser(userId: number, limit = 25): Promis
 
 export async function getUnreadNotificationCount(userId: number): Promise<number> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql.query(
     `SELECT COUNT(*)::int as count
      FROM notifications
@@ -460,13 +442,13 @@ export async function getUnreadNotificationCount(userId: number): Promise<number
 
 export async function markAllNotificationsRead(userId: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE notifications SET isRead = true WHERE userId = ${userId} AND isRead = false`;
 }
 
 export async function markNotificationRead(userId: number, notificationId: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE notifications SET isRead = true WHERE id = ${notificationId} AND userId = ${userId}`;
 }
 
@@ -484,7 +466,7 @@ export async function insertRequest(data: {
   autoApprove?: boolean;
 }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const actionComment = data.autoApprove
     ? 'Automatically approved: no payroll reimbursement required.'
     : null;
@@ -495,7 +477,7 @@ export async function insertRequest(data: {
 
 export async function getRequestById(id: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql.query(
     `SELECT ${REQUEST_SELECT}, s.name as "storeName", u.name as "requesterName", u.role as "requesterRole"
      FROM requests r
@@ -509,7 +491,7 @@ export async function getRequestById(id: number) {
 
 export async function queryRequests(filters: { storeId?: number; status?: string; userId?: number; role: string; userStoreId?: number | null; requesterRole?: string; targetUserId?: number; category?: string }): Promise<RequestRecord[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const isManager = filters.role === 'manager';
   const userStoreId = filters.userStoreId ?? null;
   const storeId = filters.storeId ?? null;
@@ -542,7 +524,7 @@ export async function queryRequests(filters: { storeId?: number; status?: string
 
 export async function queryApprovedRequestsBetween(from: Date, to: Date): Promise<RequestRecord[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql.query(
     `SELECT r.id, r.storeId, s.name AS "storeName", r.userId, u.name AS "requesterName",
       u.role AS "requesterRole", u.title AS "requesterTitle", r.category, r.amount, r.description,
@@ -571,20 +553,20 @@ export async function queryApprovedRequestsBetween(from: Date, to: Date): Promis
 
 export async function getStoreBudgets() {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`SELECT id, name, budget FROM stores ORDER BY id`;
   return result as Store[];
 }
 
 export async function updateStoreBudget(storeId: number, budget: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE stores SET budget = ${budget} WHERE id = ${storeId}`;
 }
 
 export async function getFieldTeamUsers() {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     SELECT id, name, email, role, title, budget, portalaccess as "portalAccess", canmanageoakerquestions as "canManageOakerQuestions", isofficialoakerchecker as "isOfficialOakerChecker"
     FROM users
@@ -605,14 +587,14 @@ export async function getFieldTeamUsers() {
 
 export async function getDirectorEmails(): Promise<{ name: string; email: string }[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`SELECT name, email FROM users WHERE role IN ('director', 'super_admin') ORDER BY name`;
   return result as { name: string; email: string }[];
 }
 
 export async function getStoreManagerEmails(storeId: number): Promise<{ name: string; email: string }[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     SELECT name, email
     FROM users
@@ -648,7 +630,7 @@ function getConfiguredOakerRecipients(): { name: string; email: string }[] {
 }
 
 export async function getOakerEmailRecipients(storeId?: number): Promise<{ name: string; email: string }[]> {
-  const defaultOakerRecipient = parseEmailRecipient(DEFAULT_OAKER_EMAIL_RECIPIENTS);
+  const defaultOakerRecipient = dedicated ? null : parseEmailRecipient(DEFAULT_OAKER_EMAIL_RECIPIENTS);
   const recipients = [
     ...(await getDirectorEmails()),
     ...(storeId ? await getStoreManagerEmails(storeId) : []),
@@ -669,14 +651,14 @@ export async function getOakerEmailRecipients(storeId?: number): Promise<{ name:
 
 export async function getSuperAdminEmails(): Promise<{ name: string; email: string }[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`SELECT name, email FROM users WHERE role = 'super_admin' ORDER BY name`;
   return result as { name: string; email: string }[];
 }
 
 export async function deleteRequest(requestId: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`DELETE FROM approvals WHERE requestId = ${requestId}`;
   await sql`DELETE FROM notifications WHERE requestId = ${requestId}`;
   await sql`DELETE FROM requests WHERE id = ${requestId}`;
@@ -684,19 +666,19 @@ export async function deleteRequest(requestId: number) {
 
 export async function updateRequestReceipt(requestId: number, receipt: string | null) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE requests SET receipt = ${receipt}, updatedAt = CURRENT_TIMESTAMP WHERE id = ${requestId}`;
 }
 
 export async function updateRequestAmount(requestId: number, amount: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE requests SET amount = ${amount}, updatedAt = CURRENT_TIMESTAMP WHERE id = ${requestId}`;
 }
 
 export async function updateRequestReimbursable(requestId: number, reimbursable: boolean) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE requests SET reimbursable = ${reimbursable}, updatedAt = CURRENT_TIMESTAMP WHERE id = ${requestId}`;
 }
 
@@ -717,7 +699,7 @@ export type AuditEntry = {
 
 export async function getAuditTrail(filters?: { actorId?: number; dateFrom?: string; dateTo?: string; action?: string }): Promise<AuditEntry[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const parts: string[] = [];
   const values: (string | number)[] = [];
 
@@ -768,32 +750,32 @@ export async function getAuditTrail(filters?: { actorId?: number; dateFrom?: str
 
 export async function updateUserBudget(userId: number, budget: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET budget = ${budget} WHERE id = ${userId}`;
 }
 
 export async function updateUserPortalAccess(userId: number, portalAccess: PortalKey[]) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET portalAccess = ${serializePortalAccess(portalAccess)} WHERE id = ${userId}`;
 }
 
 export async function updateUserOakerQuestionAccess(userId: number, canManage: boolean) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET canManageOakerQuestions = ${canManage} WHERE id = ${userId}`;
 }
 
 export async function updateUserOfficialOakerChecker(userId: number, isOfficial: boolean) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE users SET isOfficialOakerChecker = ${isOfficial} WHERE id = ${userId}`;
 }
 
 export async function canUserManageOakerQuestions(userId: number, role?: string | null) {
   if (role === 'super_admin') return true;
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     SELECT canmanageoakerquestions as "canManageOakerQuestions"
     FROM users
@@ -805,10 +787,10 @@ export async function canUserManageOakerQuestions(userId: number, role?: string 
 
 export async function createStore(name: string, budget: number): Promise<Store> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const normalizedName = name.trim();
   const locationAliases = ['field', 'field based', 'field based team', 'field team'];
-  if (locationAliases.includes(normalizedName.toLowerCase())) {
+  if (!dedicated && locationAliases.includes(normalizedName.toLowerCase())) {
     throw new Error('Warehouse is the location used for field-based work.');
   }
   const result = await sql`INSERT INTO stores (name, budget) VALUES (${normalizedName}, ${budget}) RETURNING *`;
@@ -817,21 +799,21 @@ export async function createStore(name: string, budget: number): Promise<Store> 
 
 export async function deleteStore(storeId: number): Promise<void> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`UPDATE stores SET isActive = false WHERE id = ${storeId}`;
   await sql`UPDATE users SET isActive = false WHERE role = 'manager' AND storeId = ${storeId}`;
 }
 
 export async function deleteUser(userId: number): Promise<void> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`DELETE FROM password_reset_tokens WHERE userId = ${userId}`;
   await sql`UPDATE users SET isActive = false WHERE id = ${userId}`;
 }
 
 export async function createPasswordResetToken(userId: number, token: string, expiresAt: Date) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   // Remove any existing tokens for this user first
   await sql`DELETE FROM password_reset_tokens WHERE userId = ${userId}`;
   await sql`INSERT INTO password_reset_tokens (userId, token, expiresAt) VALUES (${userId}, ${token}, ${expiresAt.toISOString()})`;
@@ -839,20 +821,20 @@ export async function createPasswordResetToken(userId: number, token: string, ex
 
 export async function getPasswordResetToken(token: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`SELECT id, userid as "userId", token, expiresat as "expiresAt" FROM password_reset_tokens WHERE token = ${token} LIMIT 1`;
   return result[0] as { id: number; userId: number; token: string; expiresAt: Date } | undefined;
 }
 
 export async function deletePasswordResetToken(token: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`DELETE FROM password_reset_tokens WHERE token = ${token}`;
 }
 
 export async function getStoreRemainingBudget(storeId: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const spent = await sql`SELECT COALESCE(SUM(amount), 0) as total FROM requests WHERE storeId = ${storeId} AND status = 'approved' AND DATE_TRUNC('month', createdAt) = DATE_TRUNC('month', CURRENT_DATE)`;
   const store = await sql`SELECT id, name, budget FROM stores WHERE id = ${storeId}`;
   const totalSpent = Number(spent[0]?.total ?? 0);
@@ -866,7 +848,7 @@ export async function getStoreRemainingBudget(storeId: number) {
  */
 export async function getAllStoreRemainingBudgets(stores: Store[]): Promise<Map<number, number>> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const spent = await sql`
     SELECT storeid as "storeId", COALESCE(SUM(amount), 0) as total
     FROM requests
@@ -884,7 +866,7 @@ export async function getAllStoreRemainingBudgets(stores: Store[]): Promise<Map<
 
 export async function performRequestAction(requestId: number, userId: number, action: 'approved' | 'rejected' | 'queried', comment?: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const validStatus = action === 'queried' ? 'queried' : action;
   await sql`UPDATE requests SET status = ${validStatus}, actionComment = ${comment || null}, queryComment = ${action === 'queried' ? comment : null}, updatedAt = CURRENT_TIMESTAMP WHERE id = ${requestId}`;
   await sql`INSERT INTO approvals (requestId, userId, action, comment) VALUES (${requestId}, ${userId}, ${action}, ${comment || null})`;
@@ -907,7 +889,7 @@ function mapOakerQuestion(row: any): OakerQuestionRecord {
 
 export async function getOakerQuestionBank(options?: { includeInactive?: boolean }): Promise<OakerQuestionRecord[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const includeInactive = options?.includeInactive ?? false;
   const result = await sql.query(
     `SELECT id, section, standard, weighting, active, expresspinned as "expressPinned", sortorder as "sortOrder", createdat as "createdAt", updatedat as "updatedAt"
@@ -921,7 +903,7 @@ export async function getOakerQuestionBank(options?: { includeInactive?: boolean
 
 export async function createOakerQuestion(data: { section: OakerQuestion['section']; standard: string; weighting: number; active?: boolean; expressPinned?: boolean }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const maxResult = await sql`SELECT COALESCE(MAX(id), 0)::int as id, COALESCE(MAX(sortorder), 0)::int as "sortOrder" FROM oaker_questions`;
   const id = Number(maxResult[0]?.id ?? 0) + 1;
   const sortOrder = Number(maxResult[0]?.sortOrder ?? 0) + 1;
@@ -938,7 +920,7 @@ export async function updateOakerQuestion(
   data: { section: OakerQuestion['section']; standard: string; weighting: number; active: boolean; expressPinned: boolean },
 ) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql`
     UPDATE oaker_questions
     SET section = ${data.section},
@@ -957,7 +939,7 @@ export async function updateOakerQuestion(
 let photoTableReady: Promise<void> | undefined;
 
 async function ensurePhotoTable() {
-  const sql = getSql();
+  const sql = await getSql();
   photoTableReady ??= sql`CREATE TABLE IF NOT EXISTS oaker_photos (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       owner_id INTEGER NOT NULL,
@@ -975,7 +957,7 @@ async function ensurePhotoTable() {
 
 export async function saveOakerPhoto(userId: number, jpeg: Buffer) {
   await ensurePhotoTable();
-  const sql = getSql();
+  const sql = await getSql();
   const [row] = await sql`
     INSERT INTO oaker_photos (owner_id, jpeg)
     VALUES (${userId}, decode(${jpeg.toString('base64')}, 'base64')) RETURNING id
@@ -985,14 +967,14 @@ export async function saveOakerPhoto(userId: number, jpeg: Buffer) {
 
 export async function discardOakerPhotos(userId: number, ids: string[]) {
   await ensurePhotoTable();
-  const sql = getSql();
+  const sql = await getSql();
   await sql`DELETE FROM oaker_photos WHERE owner_id = ${userId} AND inspection_id IS NULL AND action_store IS NULL
     AND id = ANY(${ids}::uuid[])`;
 }
 
 export async function getOakerPhoto(id: string, access: { userId: number } | { inspectionId: number }) {
   await ensurePhotoTable();
-  const sql = getSql();
+  const sql = await getSql();
   // Submitted evidence follows the same Oaker-wide access as the inspection detail route.
   const [row] = 'userId' in access
     ? await sql`SELECT jpeg FROM oaker_photos WHERE id = ${id} AND (
@@ -1007,7 +989,7 @@ export async function getOakerPhoto(id: string, access: { userId: number } | { i
 let actionsReady: Promise<void> | undefined;
 
 export async function actionDatabase() {
-  const sql = getSql();
+  const sql = await getSql();
   actionsReady ??= (async () => {
     await ensureSchemaOnce();
     await ensurePhotoTable();
@@ -1103,7 +1085,7 @@ export async function createOakerInspection(data: {
 
 export async function getOakerInspectionById(id: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const inspections = await sql.query(
     `SELECT
        i.id,
@@ -1174,7 +1156,7 @@ export async function updateOakerInspection(data: {
   }>;
 }) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const existing = await getOakerInspectionById(data.inspectionId);
   if (!existing) return undefined;
 
@@ -1236,7 +1218,7 @@ export async function updateOakerInspection(data: {
 
 export async function getOakerInspections(filters: { archivedOnly?: boolean; storeId?: number; role: string; userStoreId?: number | null }, limit = 50): Promise<OakerInspectionRecord[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const isManager = filters.role === 'manager';
   const storeId = filters.storeId ?? null;
   const userStoreId = filters.userStoreId ?? null;
@@ -1282,14 +1264,14 @@ export async function getOakerInspections(filters: { archivedOnly?: boolean; sto
 
 export async function deleteOakerInspection(inspectionId: number) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   await sql.query('DELETE FROM oaker_responses WHERE inspectionid = $1', [inspectionId]);
   await sql.query('DELETE FROM oaker_inspections WHERE id = $1', [inspectionId]);
 }
 
 export async function getOakerQuestionStats(storeId?: number): Promise<OakerQuestionStats[]> {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
   const result = await sql.query(
     `SELECT
        r.questionid as "questionId",
@@ -1313,7 +1295,7 @@ export async function getOakerQuestionStats(storeId?: number): Promise<OakerQues
 
 export async function getDashboardData(from: string, to: string) {
   await ensureSchemaOnce();
-  const sql = getSql();
+  const sql = await getSql();
 
   const totalBudget = await sql`SELECT COALESCE(SUM(budget), 0) AS total FROM stores`;
   const totalSpent = await sql`

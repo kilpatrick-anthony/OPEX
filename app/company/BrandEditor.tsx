@@ -13,11 +13,13 @@ const labels: Record<keyof Company, string> = {
 };
 export function BrandEditor({
   initial,
+  resetBrand = defaults,
   revision,
   submit,
   profile,
 }: {
   initial: Company;
+  resetBrand?: Company;
   revision: number;
   submit: (data: FormData) => Promise<void>;
   profile?: { id: string; origin: string };
@@ -143,7 +145,7 @@ export function BrandEditor({
           type="button"
           disabled={revision < 0}
           onClick={() => {
-            setValues(defaults);
+            setValues(resetBrand);
             setNotice('Defaults loaded for review. Save to apply.');
           }}
           className="py-2"

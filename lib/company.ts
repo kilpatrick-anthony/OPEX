@@ -41,3 +41,19 @@ export function portalOrigin(value: string) {
     return url.origin;
   } catch { return null; }
 }
+
+export const clientDefaults: Company = {
+  name: 'Company', colour: '#275454', logo: '', opex: 'Expenses', hr: 'People', oaker: 'Standards',
+};
+
+export function setupLocations(input: string) {
+  const names = input.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!names.length || names.length > 100 || names.some(name => name.length > 80 || /[\x00-\x1f]/.test(name))) return null;
+  return new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
+}
+
+export function clientIdentity(id: string, address: string) {
+  const origin = portalOrigin(address);
+  if (!origin || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) return null;
+  return { id, origin };
+}

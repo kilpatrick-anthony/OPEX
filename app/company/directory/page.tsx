@@ -1,3 +1,5 @@
+import { SetupKit } from './SetupKit';
+import { clientDefaults } from '@/lib/company';
 import '@/app/hr/hr.css';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
@@ -40,8 +42,7 @@ export default async function Directory({
         {q.edit ? (current ? 'Edit profile' : 'New company profile') : 'Company directory'}
       </h1>
       <p className="mb-5 text-slate-600">
-        Private to your administrator account. Each business needs its own portal and database. Import the
-        branding file in that portal’s company settings.
+        Private to your administrator account. Each business needs its own portal and database. Use the setup file for a new portal or import branding in an existing portal’s settings.
       </p>
       {message && (
         <p role="status" className="mb-4">
@@ -51,16 +52,7 @@ export default async function Directory({
       {q.edit ? (
         <BrandEditor
           key={current?.id ?? 'new'}
-          initial={
-            current?.company ?? {
-              name: '',
-              logo: '',
-              colour: '#275454',
-              hr: 'People',
-              opex: 'Expenses',
-              oaker: 'Standards',
-            }
-          }
+          initial={current?.company ?? { ...clientDefaults, name: '' }}
           revision={current?.revision ?? 0}
           profile={{ id: current?.id ?? randomUUID(), origin: current?.origin ?? '' }}
           submit={save}
@@ -111,6 +103,7 @@ export default async function Directory({
                   </button>
                 </form>
               </div>
+              {!p.archived && <SetupKit id={p.id} origin={p.origin} company={p.company} />}
             </article>
           ))}
         </>

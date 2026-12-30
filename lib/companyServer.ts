@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { neon } from '@neondatabase/serverless';
-import { defaults, parseCompany, type Company } from './company';
+import { dedicated, workspaceConnection } from './workspaceDb';
+import { clientDefaults, defaults, parseCompany, type Company } from './company';
 
 export const scope = process.env.VERCEL_ENV === 'preview'
   ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
@@ -10,7 +10,7 @@ export const scope = process.env.VERCEL_ENV === 'preview'
 let ready: Promise<unknown> | undefined;
 
 async function database() {
-  const sql = neon(process.env.DATABASE_URL!);
+  const { sql } = await workspaceConnection();
   ready ??= sql`CREATE TABLE IF NOT EXISTS portal_company (
     scope text PRIMARY KEY, settings jsonb NOT NULL, revision integer NOT NULL
   )`.catch(error => {
@@ -24,10 +24,12 @@ async function database() {
 export const getCompany = cache(async () => {
   try {
     const sql = await database();
+    const { initial } = await workspaceConnection();
     const [row] = await sql`SELECT settings, revision FROM portal_company WHERE scope = ${scope}`;
-    return { company: parseCompany(row?.settings || {}) ?? defaults, revision: Number(row?.revision ?? 0) };
+    return { company: parseCompany(row?.settings || {}) ?? initial, initial, revision: Number(row?.revision ?? 0) };
   } catch {
-    return { company: defaults, revision: -1 };
+    const initial = dedicated ? clientDefaults : defaults;
+    return { company: initial, initial, revision: -1 };
   }
 });
 

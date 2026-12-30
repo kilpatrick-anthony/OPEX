@@ -1,15 +1,13 @@
 import 'server-only';
 
-import { neon } from '@neondatabase/serverless';
+import { workspaceSql } from './workspaceDb';
 import type { RecordKind, RecordStatus } from '@/lib/hrTypes';
 
 // Keep employee records separate from legacy expense accounts and shared store logins.
 let ready: Promise<unknown> | undefined;
 
 export async function hrDatabase() {
-  const connection = process.env.DATABASE_URL;
-  if (!connection) throw new Error('DATABASE_URL is required for HR.');
-  const sql = neon(connection);
+  const sql = await workspaceSql();
   ready ??= sql.transaction([
     sql`SELECT pg_advisory_xact_lock(56431902)`,
     sql`CREATE TABLE IF NOT EXISTS hr_people (
