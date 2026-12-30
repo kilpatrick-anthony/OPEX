@@ -12,6 +12,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  payroll: [
+    { title: 'Prepare weekly payroll', steps: [
+      'Select one employer’s stores and the payroll week. Review pending shifts and rates in Roster. Sick pay follows home store. Check employer, certification and service in Attendance.',
+      'Confirm the public holiday benefit and eligibility for each date. Enter verified pay excluding overtime. Review annual leave against the holiday ledger separately.',
+      'Match approved reimbursements to the correct employee. Remove incorrect entries before replacing them. Confirm your review before downloading the gross payroll report.',
+    ] },
+  ],
   roster: [
     { title: 'Find shifts and record time', steps: [
       'Open My shifts with your personal login. Choose Clock in when you start and Clock out when you finish. Report missed punches to your store lead.',

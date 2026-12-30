@@ -311,6 +311,11 @@ export default async function Roster({
             this page when you’re ready to start.
           </p>
         )}
+        {store && actor.isDirector && (
+          <Link className="hr-link inline-block py-3" href={`/hr/payroll?date=${weekStart}&stores=${store.id}`}>
+            Prepare weekly payroll
+          </Link>
+        )}
         {!store && settings.alerts && <Alerts />}
         {store && weekEnd >= today && (
           <details key={`${store.id}-${weekStart}`} className="mt-4">
