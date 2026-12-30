@@ -111,6 +111,21 @@ export async function taskCounts(actor: HrActor) {
  (count(*) FILTER(WHERE ((t.starts+n.i+t.due) AT TIME ZONE 'Europe/Dublin')<now()))::int AS late ${pending(sql, actor)}`;
   return row;
 }
+export async function taskReport(actor: HrActor, start: string, end: string) {
+  const sql = await database();
+  const [open, completed] = await sql.transaction([
+    sql`SELECT s.id, count(*)::int AS outstanding,
+      (count(*) FILTER(WHERE ((t.starts+n.i+t.due) AT TIME ZONE 'Europe/Dublin')<now()))::int AS overdue
+      ${pending(sql, actor)} AND ${managed(sql, actor)} GROUP BY s.id`,
+    sql`SELECT s.id, count(*)::int AS finished,
+      (count(*) FILTER(WHERE c.done_at <= ((c.day+t.due) AT TIME ZONE 'Europe/Dublin')))::int AS on_time
+      FROM hr_store_completions c JOIN hr_store_tasks t ON t.id=c.task JOIN stores s ON s.id=t.store_id
+      WHERE t.scope=${scope} AND ${managed(sql, actor)} AND c.day BETWEEN ${start} AND ${end}
+      GROUP BY s.id`,
+  ]);
+  return { open, completed };
+}
+
 export async function taskBoard(actor: HrActor) {
   const sql = await database();
   const [stores, people, schedules, open, history] = await sql.transaction([

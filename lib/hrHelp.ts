@@ -13,6 +13,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  reports: [
+    { title: 'Compare stores and download figures', steps: [
+      'Choose a completed week and location, then select Apply. Directors see the full network and leads see their managed stores.',
+      'Staff and attendance follow the current home store. Shifts and completed tasks follow the work location. Headcount, compliance and open tasks always reflect today.',
+      'Use CSV for a spreadsheet or JSON for a data import. Blank values indicate missing or inapplicable figures.',
+    ] },
+  ],
   tasks: [
     { title: 'Run a store checklist', steps: [
       'Open Store tasks from the dashboard or inbox. Check each step and attach a photo when required. One person completes a shared checklist for the store.',

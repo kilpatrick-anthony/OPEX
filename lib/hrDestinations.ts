@@ -11,6 +11,7 @@ const sections = {
   week: { label: 'My Week', area: 'start' },
   people: { label: 'People Overview', area: 'people' },
   profile: { label: 'My Profile', area: 'start' },
+  reports: { label: 'Store reports', area: 'management' },
   tasks: { label: 'Store tasks', area: 'start' },
   academy: { label: 'Training Academy', area: 'start' },
   skills: { label: 'Skills & Onboarding', area: 'people' },
@@ -84,6 +85,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
   items.push(destination('handbook','/staff/handbook'), destination('help','/staff/help',true));
 
   if (overview) {
+    items.push(destination('reports','/hr/reports'));
     items.push(destination('compliance','/hr/compliance'), destination('leavers','/hr/leavers'));
   }
 
