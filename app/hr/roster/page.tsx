@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { OpenShifts } from './openShifts';
 import { Rules } from './rules';
 import { ClockIn, Alerts } from './device';
 import { policy } from '@/lib/rosterRules';
@@ -18,6 +20,16 @@ export const dynamic = 'force-dynamic';
 export const metadata = { manifest: '/roster.webmanifest', title: 'Roster & time clock' };
 
 const messages = new Map([
+  ['offer', 'Open shift posted.'],
+  ['claim', 'Shift requested. Awaiting manager approval.'],
+  ['unclaim', 'Request withdrawn.'],
+  ['assign', 'Shift assigned and published.'],
+  ['pass', 'Request declined.'],
+  ['closeOffer', 'Open shift closed.'],
+  [
+    'offerError',
+    'Check the shift time, staffing permissions and availability. The shift or request may have changed.',
+  ],
   ['entry', 'Holiday hours recorded.'],
   ['entryError', 'Check the available hours, payroll cut-off and unique reference. Refresh before retrying.'],
   ['clearSeries', 'Removed the remaining dates in this series.'],
@@ -307,6 +319,7 @@ export default async function Roster({
                     <option value="" disabled>
                       Choose employee
                     </option>
+                    <option value="open">Open shift · invite requests</option>
                     {people.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}
@@ -337,8 +350,12 @@ export default async function Roster({
                   <input type="number" name="planned" min="0" max="1440" required defaultValue="0" />
                 </label>
                 <p className="text-sm text-slate-600">An earlier finish time schedules an overnight shift.</p>
+                <input type="hidden" name="requestKey" value={randomUUID()} />
+                <p className="text-sm">
+                  Choosing an open shift invites staff immediately. Named shifts are saved as drafts.
+                </p>
                 <button className="hr-button justify-center" name="action" value="draft">
-                  Save draft
+                  Save shift
                 </button>
               </form>
             ) : (
@@ -347,6 +364,7 @@ export default async function Roster({
           </details>
         )}
       </section>
+      {weekEnd >= today && <OpenShifts actor={actor} store={store?.id ?? null} week={weekStart} />}
       <Rules actor={actor} week={weekStart} store={store?.id ?? null} />
       <Planning actor={actor} week={weekStart} store={store?.id ?? null} rows={week} people={people} />
       <details className="hr-panel">

@@ -1,5 +1,6 @@
 'use server';
 
+import { openShiftAction } from '@/lib/openShifts';
 import { savingRules, coordinates } from '@/lib/rosterRules';
 import { notifyShifts } from '@/lib/rosterPush';
 import { redirect } from 'next/navigation';
@@ -16,7 +17,8 @@ export async function rosterAction(data: FormData) {
   const actor = await getHrActor();
   if (!actor) redirect('/hr');
   const field = (name: string) => String(data.get(name) ?? '');
-  const action = field('action');
+  const action = field('action') === 'draft' && field('person') === 'open' ? 'offer' : field('action');
+  const openAction = ['offer', 'claim', 'unclaim', 'assign', 'pass', 'closeOffer'].includes(action);
   const id = formId(field('id'));
   const store = formId(field('store'));
   const person = formId(field('person'));
@@ -28,7 +30,10 @@ export async function rosterAction(data: FormData) {
   const planned = minutesField(field('planned'));
   let success = false;
   try {
-    if (['entry', 'coverage', 'radius'].includes(action)) {
+    if (openAction) {
+      success = await openShiftAction(actor, data, action);
+      if (success && action === 'offer') date = day;
+    } else if (['entry', 'coverage', 'radius'].includes(action)) {
       success = await savingRules(actor, data);
     } else if (
       action === 'draft' &&
@@ -78,16 +83,18 @@ export async function rosterAction(data: FormData) {
   revalidatePath('/hr/roster');
   const result = success
     ? action
-    : ['apply', 'copy', 'move'].includes(action)
-      ? 'conflict'
-      : action === 'template'
-        ? 'duplicate'
-        : action === 'draft'
-          ? 'invalid'
-          : action === 'in'
-            ? 'checkIn'
-            : action === 'entry'
-              ? 'entryError'
-              : 'stale';
+    : openAction
+      ? 'offerError'
+      : ['apply', 'copy', 'move'].includes(action)
+        ? 'conflict'
+        : action === 'template'
+          ? 'duplicate'
+          : action === 'draft'
+            ? 'invalid'
+            : action === 'in'
+              ? 'checkIn'
+              : action === 'entry'
+                ? 'entryError'
+                : 'stale';
   redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=${result}`);
 }

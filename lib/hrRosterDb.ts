@@ -89,6 +89,23 @@ export async function rosterDatabase() {
         status text NOT NULL DEFAULT 'pending',requested_at timestamptz NOT NULL DEFAULT now(),
         reviewed_by integer REFERENCES users(id), reviewed_at timestamptz
       )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_open_shifts (
+        id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        scope text NOT NULL, store_id integer NOT NULL REFERENCES stores(id),
+        starts timestamptz NOT NULL, ends timestamptz NOT NULL CHECK(ends>starts),
+        planned_unpaid integer NOT NULL CHECK(planned_unpaid>=0),
+        created_by integer NOT NULL REFERENCES users(id), request_key uuid NOT NULL,
+        closed_by integer REFERENCES users(id), closed_at timestamptz,
+        assigned_shift integer UNIQUE REFERENCES hr_roster_shifts(id),
+        UNIQUE(scope,request_key)
+      )`,
+      sql`CREATE INDEX IF NOT EXISTS hr_open_week ON hr_open_shifts(scope,store_id,starts) WHERE closed_at IS NULL`,
+      sql`CREATE TABLE IF NOT EXISTS hr_shift_claims (
+        id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        offer integer NOT NULL REFERENCES hr_open_shifts(id), person_id integer NOT NULL REFERENCES hr_people(id),
+        requested_at timestamptz NOT NULL DEFAULT now(), withdrawn_at timestamptz, declined_by integer REFERENCES users(id)
+      )`,
+      sql`CREATE UNIQUE INDEX IF NOT EXISTS hr_current_claim ON hr_shift_claims(offer,person_id) WHERE withdrawn_at IS NULL`,
       sql`CREATE INDEX IF NOT EXISTS hr_leave_person ON hr_roster_leave(scope,person_id,first_day)`,
       sql`CREATE INDEX IF NOT EXISTS hr_roster_week ON hr_roster_shifts(scope,store_id,starts)`,
       sql`CREATE INDEX IF NOT EXISTS hr_roster_person ON hr_roster_shifts(scope,person_id,starts)`,
