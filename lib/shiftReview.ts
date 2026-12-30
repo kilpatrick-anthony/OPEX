@@ -101,6 +101,9 @@ export async function reviewAction(actor: HrActor, data: FormData) {
         JOIN hr_people p ON p.id=b.person_id
         WHERE ${withdraw} OR (p.archived_at IS NULL AND (p.store_id=a.store_id OR a.store_id=ANY(p.secondary_store_ids))
           AND (p.start_date IS NULL OR p.start_date <= (a.starts AT TIME ZONE 'Europe/Dublin')::date)
+          AND NOT EXISTS (SELECT 1 FROM hr_roster_leave l WHERE l.scope=a.scope AND l.person_id=b.person_id
+            AND l.status='approved' AND l.first_day<(a.ends AT TIME ZONE 'Europe/Dublin')
+            AND l.last_day>=(a.starts AT TIME ZONE 'Europe/Dublin')::date)
           AND NOT EXISTS (SELECT 1 FROM hr_unavailable u WHERE u.scope=a.scope AND u.person_id=b.person_id
             AND u.day BETWEEN (a.starts AT TIME ZONE 'Europe/Dublin')::date
             AND ((a.ends-interval '1 microsecond') AT TIME ZONE 'Europe/Dublin')::date)

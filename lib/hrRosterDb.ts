@@ -46,6 +46,24 @@ export async function rosterDatabase() {
       scope text NOT NULL, person_id integer REFERENCES hr_people(id), day date NOT NULL,
       PRIMARY KEY(scope,person_id,day)
     )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_roster_templates (
+        id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        scope text NOT NULL, store_id integer NOT NULL REFERENCES stores(id),
+        title text NOT NULL, slots jsonb NOT NULL, created_by integer REFERENCES users(id),
+        UNIQUE(scope,store_id,title)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_roster_budgets (
+        scope text,store_id integer REFERENCES stores(id),week date,cents integer NOT NULL CHECK(cents>=0),
+        updated_by integer REFERENCES users(id),PRIMARY KEY(scope,store_id,week)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_roster_leave (
+        id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        scope text NOT NULL,person_id integer NOT NULL REFERENCES hr_people(id),
+        first_day date NOT NULL,last_day date NOT NULL CHECK(last_day>=first_day),
+        status text NOT NULL DEFAULT 'pending',requested_at timestamptz NOT NULL DEFAULT now(),
+        reviewed_by integer REFERENCES users(id), reviewed_at timestamptz
+      )`,
+      sql`CREATE INDEX IF NOT EXISTS hr_leave_person ON hr_roster_leave(scope,person_id,first_day)`,
       sql`CREATE INDEX IF NOT EXISTS hr_roster_week ON hr_roster_shifts(scope,store_id,starts)`,
       sql`CREATE INDEX IF NOT EXISTS hr_roster_person ON hr_roster_shifts(scope,person_id,starts)`,
       sql`CREATE UNIQUE INDEX IF NOT EXISTS hr_roster_open ON hr_roster_shifts(scope,person_id)
@@ -142,31 +160,56 @@ export async function draftShift(
   planned = 0,
 ) {
   if (!actor.isDirector && !actor.stores.includes(store)) return false;
+  return saveDrafts(actor, store, [{ person, day, arrival: from, finish: to, planned }]);
+}
+
+export type Slot = { person: number; day: string; arrival: string; finish: string; planned: number };
+
+export async function saveDrafts(
+  actor: HrActor,
+  store: number,
+  slots: Slot[],
+  move?: { id: number; version: number },
+) {
+  if ((!actor.isDirector && !actor.stores.includes(store)) || !slots.length || (move && slots.length !== 1))
+    return false;
   const sql = await rosterDatabase();
-  // Coordinate drafts with availability and swaps across stores.
+  // One transaction protects leave, cross-store conflicts and the entire copy operation.
   const [, rows] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(56431946,0)`,
     sql`WITH times AS (
-      SELECT ${day}::date + ${from}::time AS a,
-             ${day}::date + ${to}::time + CASE WHEN ${to}::time < ${from}::time
-               THEN interval '1 day' ELSE interval '0' END AS b
+      SELECT row_number() over () AS n,person,planned,day, day+arrival AS a,
+        day+finish+CASE WHEN finish<arrival THEN interval '1 day' ELSE interval '0' END AS b
+      FROM jsonb_to_recordset(${JSON.stringify(slots)}::jsonb)
+        AS input(person int,day date,arrival time,finish time,planned int)
     ), bounds AS (
-      SELECT *, a AT TIME ZONE 'Europe/Dublin' AS lo, b AT TIME ZONE 'Europe/Dublin' AS hi FROM times
-    )
-    INSERT INTO hr_roster_shifts(scope,store_id,person_id,starts,ends,created_by,planned_unpaid)
-    SELECT ${scope},s.id,p.id,lo,hi,${actor.id},${planned} FROM bounds, hr_people p, stores s
-    WHERE p.id=${person} AND p.archived_at IS NULL AND s.id=${store} AND s.isactive
-      AND (p.store_id=s.id OR s.id=ANY(p.secondary_store_ids))
-      AND (p.start_date IS NULL OR p.start_date <= ${day}::date)
-      AND hi > lo AND hi > now() AND ${planned} BETWEEN 0 AND 1440 AND hi-lo > make_interval(mins => ${planned})
+      SELECT *, a AT TIME ZONE 'Europe/Dublin' AS lo,b AT TIME ZONE 'Europe/Dublin' AS hi FROM times
+    ), valid AS (
+      SELECT t.* FROM bounds t JOIN hr_people p ON p.id=t.person JOIN stores s ON s.id=${store}
+      WHERE p.archived_at IS NULL AND s.isactive AND (p.store_id=s.id OR s.id=ANY(p.secondary_store_ids))
+      AND (p.start_date IS NULL OR p.start_date<=t.day)
+      AND hi>now() AND planned BETWEEN 0 AND 1440 AND hi-lo>make_interval(mins=>planned)
+      AND lo AT TIME ZONE 'Europe/Dublin'=a AND hi AT TIME ZONE 'Europe/Dublin'=b
       AND NOT EXISTS (SELECT 1 FROM hr_unavailable u WHERE u.scope=${scope} AND u.person_id=p.id
         AND u.day BETWEEN a::date AND (b-interval '1 microsecond')::date)
-      AND lo AT TIME ZONE 'Europe/Dublin'=a AND hi AT TIME ZONE 'Europe/Dublin'=b
-      AND NOT EXISTS (SELECT 1 FROM hr_roster_shifts r WHERE r.scope=${scope}
-        AND r.person_id=p.id AND r.cancelled_at IS NULL AND r.starts < hi AND r.ends > lo)
-    RETURNING id`,
+      AND NOT EXISTS (SELECT 1 FROM hr_roster_leave l WHERE l.scope=${scope} AND l.person_id=p.id
+        AND l.status='approved' AND l.first_day<b AND l.last_day>=t.day)
+      AND NOT EXISTS (SELECT 1 FROM hr_roster_shifts r WHERE r.scope=${scope} AND r.id<>${move?.id ?? 0}
+        AND r.person_id=p.id AND r.cancelled_at IS NULL AND r.starts<hi AND r.ends>lo)
+      AND NOT EXISTS (SELECT 1 FROM bounds x WHERE x.n<>t.n AND x.person=t.person AND x.lo<t.hi AND x.hi>t.lo)
+    ), moved AS (
+      UPDATE hr_roster_shifts r SET starts=v.lo,ends=v.hi,person_id=v.person,version=r.version+1,
+        rate_cents=NULL,history=history || jsonb_build_object('movedBy',${actor.id}::int,'at',now(),'from',r.starts,'person',r.person_id)
+      FROM valid v WHERE r.id=${move?.id ?? 0} AND r.scope=${scope} AND r.store_id=${store}
+        AND r.version=${move?.version ?? 0} AND r.published_at IS NULL AND r.cancelled_at IS NULL
+      RETURNING r.id
+    ), added AS (
+      INSERT INTO hr_roster_shifts(scope,store_id,person_id,starts,ends,created_by,planned_unpaid)
+      SELECT ${scope},${store},person,lo,hi,${actor.id},planned FROM valid
+      WHERE ${!move} AND (SELECT count(*) FROM valid)=${slots.length} RETURNING id
+    ) SELECT id FROM added UNION ALL SELECT id FROM moved`,
   ]);
-  return rows.length === 1;
+  return rows.length === slots.length;
 }
 
 export async function changeShift(

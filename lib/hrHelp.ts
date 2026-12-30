@@ -15,6 +15,9 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   roster: [
     { title: 'Find shifts and record time', steps: [
       'Open My shifts with your personal login. Choose Clock in when you start and Clock out when you finish. Report missed punches to your store lead.',
+      'Use Weekly planner to drag or tap a draft and confirm a move. Copy the previous week or save and reuse named templates. Review each new rate before publication.',
+      'Submit holiday dates under Holiday requests. Home-store managers review pending requests and resolve conflicting shifts before approval. Approved dates block scheduling at all stores.',
+      'On shift now checks clock records every 30 seconds. Weekly punctuality uses approved clock-in times. Directors can set weekly gross budgets and check overspend warnings.',
       'Store leads and directors can choose a store, add draft shifts and publish them. An earlier finish time means the following day.',
       'Mark whole days unavailable before scheduling. To exchange published shifts at one store, share the private swap code under Request swap, request a swap, then have the other employee accept. A separate manager approves both shifts. Cancel an unresolved swap before clocking in.',
       'Start and end each break. Request corrections after work with actual local times, unpaid minutes and a reason. A different manager reviews corrections and confirms unpaid minutes for ordinary shifts.',

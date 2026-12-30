@@ -215,6 +215,7 @@ export function ShiftControls({
 }
 
 export function WeekReview({
+  budget,
   week,
   store,
   rows,
@@ -223,31 +224,93 @@ export function WeekReview({
   week: string;
   store: number;
   rows: Shift[];
+  budget?: number;
   director: boolean;
 }) {
   const approved = rows.filter((s) => paidMinutes(s) !== null);
-  const totals = (list: Shift[], minutes: (s: Shift) => number | null) => {
-    if (!list.length) return 'Pending';
-    const hours = list.reduce((sum, s) => sum + (minutes(s) ?? 0), 0) / 60;
-    const cost = list.reduce((sum, s) => sum + Math.round(((minutes(s) ?? 0) * (s.rate_cents ?? 0)) / 60), 0);
-    return (
-      hours.toFixed(2) +
-      ' h' +
-      (director ? ' · ' + (list.every((s) => s.rate_cents) ? money(cost) : 'Rate pending') : '')
+  const planned = summary(rows, plannedMinutes);
+  const actual = summary(approved, paidMinutes);
+  function summary(list: Shift[], minutes: (row: Shift) => number | null) {
+    const hours = list.reduce((sum, row) => sum + (minutes(row) ?? 0), 0) / 60;
+    const cost = list.reduce(
+      (sum, row) => sum + Math.round(((minutes(row) ?? 0) * (row.rate_cents ?? 0)) / 60),
+      0,
     );
-  };
+    const missing = list.filter((row) => !row.rate_cents).length;
+    const amount = missing ? `${missing} rates pending` : money(cost);
+    return {
+      count: list.length,
+      cost,
+      missing,
+      label: list.length ? hours.toFixed(2) + ' h' + (director ? ' · ' + amount : '') : 'Pending',
+    };
+  }
   return (
     <section className="hr-panel space-y-3">
       <h2 className="font-semibold">Weekly hours {director && '& gross labour cost'}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl bg-slate-50 p-3">
-          Planned including drafts<p className="text-lg font-semibold">{totals(rows, plannedMinutes)}</p>
+          Planned including drafts<p className="text-lg font-semibold">{planned.label}</p>
         </div>
         <div className="rounded-xl bg-emerald-50 p-3">
           Approved actual · {approved.length}/{rows.length} shifts
-          <p className="text-lg font-semibold">{totals(approved, paidMinutes)}</p>
+          <p className="text-lg font-semibold">{actual.label}</p>
         </div>
       </div>
+      {director && (
+        <>
+          {budget !== undefined && (
+            <div className="space-y-1 text-sm">
+              <p>Weekly budget · {money(budget)}</p>
+              {[
+                { name: 'Plan', ...planned },
+                { name: 'Approved', ...actual },
+              ].map((item) =>
+                !item.count ? null : item.cost > budget ? (
+                  <p
+                    key={item.name}
+                    role="alert"
+                    className="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800"
+                  >
+                    {item.name} exceeds budget by {item.missing ? 'at least ' : ''}
+                    {money(item.cost - budget)}
+                  </p>
+                ) : item.missing ? (
+                  <p key={item.name}>{item.name} · Check missing rates before confirming spend.</p>
+                ) : (
+                  <p key={item.name}>
+                    {item.name} · {money(budget - item.cost)} remaining
+                  </p>
+                ),
+              )}
+            </div>
+          )}
+          <details>
+            <summary className="cursor-pointer py-2 font-semibold">
+              {budget === undefined ? 'Set' : 'Edit'} weekly budget
+            </summary>
+            <form action={rosterAction} className="hr-form">
+              <input type="hidden" name="store" value={store} />
+              <input type="hidden" name="week" value={week} />
+              <label>
+                Gross labour budget (€)
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="9999999.99"
+                  name="amount"
+                  required
+                  defaultValue={budget === undefined ? '' : budget / 100}
+                />
+              </label>
+              <button name="action" value="budget" className="hr-button">
+                Save budget
+              </button>
+            </form>
+          </details>
+        </>
+      )}
       {director && approved.length > 0 && (
         <a className="hr-link inline-block py-2" href={`/hr/roster/payroll?date=${week}&store=${store}`}>
           Download approved hours CSV

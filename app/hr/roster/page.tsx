@@ -1,4 +1,6 @@
-import { ShiftControls, WeekReview } from './controls';
+import { Planning } from './planning';
+import { lateMinutes, offset as addDays } from '@/lib/rosterPlanning';
+import { ShiftControls } from './controls';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -13,6 +15,20 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Roster & time clock' };
 
 const messages = new Map([
+  ['holiday', 'Holiday request submitted.'],
+  ['grant', 'Holiday approved.'],
+  ['decline', 'Holiday declined.'],
+  ['retract', 'Request withdrawn.'],
+  ['budget', 'Budget saved.'],
+  ['move', 'Draft moved. Verify the rate.'],
+  ['template', 'Template saved.'],
+  ['duplicate', 'Choose a unique template name for a non-empty week.'],
+  ['apply', 'Template added as drafts.'],
+  ['copy', 'Previous week copied into drafts.'],
+  [
+    'conflict',
+    'No shifts changed. Check for an empty source, past times, overlaps, employee assignments or unavailable dates.',
+  ],
   ['break', 'Break started.'],
   ['resume', 'Break ended.'],
   ['approve', 'Hours approved.'],
@@ -40,12 +56,6 @@ const messages = new Map([
   ],
   ['retry', 'Could not confirm the change. Refresh and check the shift before retrying.'],
 ]);
-
-function addDays(date: string, days: number) {
-  const value = new Date(date);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
 
 function label(date: string) {
   return new Date(date).toLocaleDateString('en-IE', {
@@ -86,6 +96,7 @@ function ShiftRow({
   busy: boolean;
 }) {
   const { clock_in: started, clock_out: finished } = shift;
+  const late = lateMinutes(shift);
   const elapsed =
     started && finished ? Math.floor((Date.parse(finished) - Date.parse(started)) / 60000) : null;
   const ended = new Date(shift.ends).getTime() <= Date.now();
@@ -111,6 +122,11 @@ function ShiftRow({
           {started && ` · In ${punchTime(started, shift.day)}`}
           {finished && ` · Out ${punchTime(finished, shift.day)}`}
         </p>
+        {late !== null && late > 0 && (
+          <p className="text-sm font-medium text-amber-800">
+            {late} min late · {shift.approved_at ? 'Approved start' : 'Pending review'}
+          </p>
+        )}
         {elapsed !== null && (
           <p className="text-sm text-slate-600">
             {Math.floor(elapsed / 60)}h {elapsed % 60}m elapsed before breaks
@@ -312,9 +328,7 @@ export default async function Roster({
           </details>
         )}
       </section>
-      {store && week.length > 0 && (
-        <WeekReview week={weekStart} store={store.id} rows={week} director={actor.isDirector} />
-      )}
+      <Planning actor={actor} week={weekStart} store={store?.id ?? null} rows={week} people={people} />
       <details className="hr-panel">
         <summary className="cursor-pointer font-semibold">
           Availability · {unavailable.length} unavailable dates

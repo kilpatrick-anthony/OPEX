@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getHrActor } from '@/lib/hrAccess';
+import { planAction } from '@/lib/rosterPlanning';
 import { minutesField, reviewAction } from '@/lib/shiftReview';
 import { clockMinutes } from '@/lib/hrAttendance';
 import { changeShift, draftShift, punch } from '@/lib/hrRosterDb';
@@ -43,12 +44,32 @@ export async function rosterAction(data: FormData) {
     } else if (!store && id && version && (action === 'in' || action === 'out')) {
       success = await punch(actor, id, action === 'in', version);
     } else {
-      success = await reviewAction(actor, data);
+      success = [
+        'holiday',
+        'grant',
+        'decline',
+        'retract',
+        'budget',
+        'template',
+        'apply',
+        'copy',
+        'move',
+      ].includes(action)
+        ? await planAction(actor, data)
+        : await reviewAction(actor, data);
     }
   } catch {
     redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=retry`);
   }
   revalidatePath('/hr/roster');
-  const result = success ? action : action === 'draft' ? 'invalid' : 'stale';
+  const result = success
+    ? action
+    : ['apply', 'copy', 'move'].includes(action)
+      ? 'conflict'
+      : action === 'template'
+        ? 'duplicate'
+        : action === 'draft'
+          ? 'invalid'
+          : 'stale';
   redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=${result}`);
 }
