@@ -1,3 +1,5 @@
+import { HoursReview } from './hours';
+import { KioskSettings } from './kiosk/settings';
 import { randomUUID } from 'node:crypto';
 import { OpenShifts } from './openShifts';
 import { Rules } from './rules';
@@ -20,6 +22,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { manifest: '/roster.webmanifest', title: 'Roster & time clock' };
 
 const messages = new Map([
+  ['limits', 'Employee hours settings saved.'],
+  ['limitError', 'Review the hours threshold and employee assignment.'],
   ['offer', 'Open shift posted.'],
   ['claim', 'Shift requested. Awaiting manager approval.'],
   ['unclaim', 'Request withdrawn.'],
@@ -144,7 +148,9 @@ function ShiftRow({
         <p className="text-sm text-slate-600">
           {status}
           {started && ` · In ${punchTime(started, shift.day)}`}
+          {shift.kiosk_in && ' (kiosk)'}
           {finished && ` · Out ${punchTime(finished, shift.day)}`}
+          {shift.kiosk_out && ' (kiosk)'}
         </p>
         {late !== null && late > 0 && (
           <p className="text-sm font-medium text-amber-800">
@@ -365,6 +371,8 @@ export default async function Roster({
         )}
       </section>
       {weekEnd >= today && <OpenShifts actor={actor} store={store?.id ?? null} week={weekStart} />}
+      <KioskSettings key={store?.id ?? 0} store={store?.id ?? null} />
+      {store && <HoursReview actor={actor} store={store.id} week={weekStart} />}
       <Rules actor={actor} week={weekStart} store={store?.id ?? null} />
       <Planning actor={actor} week={weekStart} store={store?.id ?? null} rows={week} people={people} />
       <details className="hr-panel">

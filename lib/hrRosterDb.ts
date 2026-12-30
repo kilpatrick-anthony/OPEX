@@ -89,6 +89,21 @@ export async function rosterDatabase() {
         status text NOT NULL DEFAULT 'pending',requested_at timestamptz NOT NULL DEFAULT now(),
         reviewed_by integer REFERENCES users(id), reviewed_at timestamptz
       )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_hour_limits (
+        scope text,person_id integer REFERENCES hr_people(id), weekly_minutes integer CHECK(weekly_minutes BETWEEN 1 AND 10080),
+        adult_from date, updated_by integer REFERENCES users(id), PRIMARY KEY(scope,person_id)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_clock_devices (
+        scope text,store_id integer REFERENCES stores(id), pairing text, pair_until timestamptz,
+        token text,expires timestamptz,attempts int DEFAULT 0,window_start timestamptz DEFAULT now(),
+        PRIMARY KEY(scope,store_id), UNIQUE(scope,pairing), UNIQUE(scope,token)
+      )`,
+      sql`CREATE TABLE IF NOT EXISTS hr_clock_codes (
+        scope text,person_id integer REFERENCES hr_people(id),user_id integer REFERENCES users(id),
+        digest text NOT NULL, PRIMARY KEY(scope,person_id), UNIQUE(scope,digest)
+      )`,
+      sql`ALTER TABLE hr_roster_shifts ADD COLUMN IF NOT EXISTS kiosk_in boolean DEFAULT false,
+        ADD COLUMN IF NOT EXISTS kiosk_out boolean DEFAULT false`,
       sql`CREATE TABLE IF NOT EXISTS hr_open_shifts (
         id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
         scope text NOT NULL, store_id integer NOT NULL REFERENCES stores(id),
@@ -129,6 +144,8 @@ export type Shift = {
   ends: string;
   published: boolean;
   can_start: boolean;
+  kiosk_in: boolean;
+  kiosk_out: boolean;
   restricted: boolean;
   version: number;
   person_id: number;
@@ -162,7 +179,7 @@ export async function rosterWeek(actor: HrActor, requested: number | null, start
       ? sql`SELECT id,name FROM hr_people WHERE archived_at IS NULL
       AND (store_id = ${store.id} OR ${store.id} = ANY(secondary_store_ids)) ORDER BY name`
       : [],
-    sql`SELECT r.id,r.version,r.person_id,r.breaks,r.on_break,r.correction,r.approved_at,r.unpaid,r.planned_unpaid,
+    sql`SELECT r.id,r.version,r.person_id,r.kiosk_in,r.kiosk_out,r.breaks,r.on_break,r.correction,r.approved_at,r.unpaid,r.planned_unpaid,
       CASE WHEN ${actor.isDirector && Boolean(store)} THEN r.rate_cents END AS rate_cents,
       CASE WHEN ${!store} THEN r.swap_code END AS swap_code,
       EXISTS (SELECT 1 FROM jsonb_array_elements(r.history) item WHERE item->'rejected' IS NOT NULL) AS rejected,
@@ -279,20 +296,26 @@ export async function changeShift(
 }
 
 export async function punch(
-  actor: HrActor,
+  actor: Pick<HrActor, 'id' | 'personId'>,
   id: number,
   start: boolean,
   version: number,
   position?: { lat: number; lng: number; accuracy: number },
+  kiosk?: { token: string; digest: string },
 ) {
   if (!actor.personId) return false;
   const sql = await rosterDatabase();
   const [, rows] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(56431946, ${actor.personId}::integer)`,
     sql`UPDATE hr_roster_shifts r SET
+      kiosk_in=CASE WHEN ${start} THEN ${!!kiosk}::boolean ELSE kiosk_in END,
+      kiosk_out=CASE WHEN ${start} THEN kiosk_out ELSE ${!!kiosk}::boolean END,
       version=version+1, clock_in=CASE WHEN ${start} THEN statement_timestamp() ELSE clock_in END,
       clock_out=CASE WHEN ${start} THEN NULL ELSE statement_timestamp() END
       FROM hr_people p WHERE r.scope=${scope} AND r.id=${id} AND p.id=r.person_id
+      AND (${!kiosk} OR EXISTS(SELECT 1 FROM hr_clock_devices d JOIN hr_clock_codes c ON c.scope=d.scope
+        WHERE d.scope=r.scope AND d.store_id=r.store_id AND d.token=${kiosk?.token ?? null} AND d.expires>now()
+        AND c.person_id=p.id AND c.user_id=p.user_id AND c.digest=${kiosk?.digest ?? null}))
       AND p.id=${actor.personId} AND p.user_id=${actor.id} AND p.archived_at IS NULL
       AND r.cancelled_at IS NULL AND r.published_at IS NOT NULL AND r.clock_out IS NULL
       AND r.version=${version} AND r.correction IS NULL AND r.on_break IS NULL AND r.swap_id IS NULL

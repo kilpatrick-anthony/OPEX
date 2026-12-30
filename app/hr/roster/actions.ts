@@ -1,5 +1,6 @@
 'use server';
 
+import { saveLimits } from '@/lib/hourReview';
 import { openShiftAction } from '@/lib/openShifts';
 import { savingRules, coordinates } from '@/lib/rosterRules';
 import { notifyShifts } from '@/lib/rosterPush';
@@ -30,7 +31,9 @@ export async function rosterAction(data: FormData) {
   const planned = minutesField(field('planned'));
   let success = false;
   try {
-    if (openAction) {
+    if (action === 'limits' && store && person) {
+      success = await saveLimits(actor, store, person, data);
+    } else if (openAction) {
       success = await openShiftAction(actor, data, action);
       if (success && action === 'offer') date = day;
     } else if (['entry', 'coverage', 'radius'].includes(action)) {
@@ -83,18 +86,20 @@ export async function rosterAction(data: FormData) {
   revalidatePath('/hr/roster');
   const result = success
     ? action
-    : openAction
-      ? 'offerError'
-      : ['apply', 'copy', 'move'].includes(action)
-        ? 'conflict'
-        : action === 'template'
-          ? 'duplicate'
-          : action === 'draft'
-            ? 'invalid'
-            : action === 'in'
-              ? 'checkIn'
-              : action === 'entry'
-                ? 'entryError'
-                : 'stale';
+    : action === 'limits'
+      ? 'limitError'
+      : openAction
+        ? 'offerError'
+        : ['apply', 'copy', 'move'].includes(action)
+          ? 'conflict'
+          : action === 'template'
+            ? 'duplicate'
+            : action === 'draft'
+              ? 'invalid'
+              : action === 'in'
+                ? 'checkIn'
+                : action === 'entry'
+                  ? 'entryError'
+                  : 'stale';
   redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=${result}`);
 }
