@@ -1,3 +1,4 @@
+import { taskCounts } from '@/lib/storeTasks';
 import { assignments } from '@/lib/hrAcademy';
 import { personalNotices } from '@/lib/hrAnnouncements';
 import Link from 'next/link';
@@ -103,10 +104,11 @@ export default async function Inbox({
       </StaffInputShell>
     );
   }
-  const [{ runs, roster, threads, updates, reviews }, notices, training] = await Promise.all([
+  const [{ runs, roster, threads, updates, reviews }, notices, training, tasks] = await Promise.all([
     inbox(actor),
     personalNotices(actor, true),
     assignments(actor, true),
+    taskCounts(actor),
   ]);
   const unread = updates.length + notices.length;
   const management = actor.isDirector || actor.stores.length > 0;
@@ -123,6 +125,15 @@ export default async function Inbox({
       }
     >
       {message}
+      {tasks.total > 0 && (
+        <Link href="/hr/tasks" className="hr-panel flex flex-wrap justify-between gap-2 font-semibold">
+          <span>Store tasks →</span>
+          <span>
+            {tasks.total} open ·{' '}
+            <span className={tasks.late ? 'text-red-700' : ''}>{tasks.late} overdue</span>
+          </span>
+        </Link>
+      )}
       {training.length > 0 && (
         <section id="training" className="hr-panel grid gap-3 scroll-mt-32">
           <h2 className="text-xl font-semibold">Training reminders</h2>

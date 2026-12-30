@@ -13,6 +13,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  tasks: [
+    { title: 'Run a store checklist', steps: [
+      'Open Store tasks from the dashboard or inbox. Check each step and attach a photo when required. One person completes a shared checklist for the store.',
+      'Leads can select a store and schedule a task once, daily or weekly. Enter one step per line, up to 240 characters each.',
+      'Overdue dates stay open until completed or stopped. Stopping a schedule closes all outstanding dates and keeps previous completions.',
+    ] },
+  ],
   academy: [
     { title: 'Complete training and renew certificates', steps: [
       'Open My courses, read the lesson and answer every quiz question correctly. Retry if needed.',

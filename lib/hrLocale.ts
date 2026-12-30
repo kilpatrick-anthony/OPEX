@@ -43,6 +43,7 @@ export const hrNavigationMessages = [
   ['My Team', 'M’Fhoireann', 'Minha Equipe', 'Mon équipe', 'Mi equipo', 'Mein Team'],
   ['People Overview', 'Forbhreathnú ar an bhFoireann', 'Visão geral da equipe', 'Vue d’ensemble du personnel', 'Vista general del personal', 'Personalübersicht'],
   ['Skills & Onboarding', 'Scileanna agus Ionduchtú', 'Habilidades e integração', 'Compétences et intégration', 'Habilidades e incorporación', 'Kompetenzen und Einarbeitung'],
+  ['Store tasks', 'Tascanna siopa', 'Tarefas da loja', 'Tâches du magasin', 'Tareas de tienda', 'Filialaufgaben'],
   ['Training Academy', 'Acadamh Oiliúna', 'Academia de treinamento', 'Académie de formation', 'Academia de formación', 'Schulungsakademie'],
   ['Knowledge Hub', 'Mol Eolais', 'Central de conhecimento', 'Base de connaissances', 'Centro de conocimiento', 'Wissensportal'],
   ['Shift Handbook', 'Lámhleabhar Seala', 'Manual de turno', 'Guide de service', 'Manual de turno', 'Schichthandbuch'],

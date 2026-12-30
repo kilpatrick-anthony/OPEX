@@ -1,3 +1,4 @@
+import { taskCounts } from '@/lib/storeTasks';
 import { assignments } from '@/lib/hrAcademy';
 import { personalNotices } from '@/lib/hrAnnouncements';
 import { inbox } from '@/lib/hrInbox';
@@ -18,13 +19,14 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
   const locale = getHrLocale();
   const t = getHrText(locale);
   const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
-  const [{company}, personal, workforce, queue, notices, training] = await Promise.all([
+  const [{company}, personal, workforce, queue, notices, training, tasks] = await Promise.all([
     getCompany(),
     getMyHrOverview(),
     actor.isDirector || actor.stores.length ? getWorkforceOverview(actor) : null,
     inbox(actor),
     personalNotices(actor, true),
     assignments(actor, true),
+    taskCounts(actor),
   ]);
   const unread = queue.updates.length + notices.length;
   const required = notices.filter(n => n.required).length;
@@ -38,6 +40,10 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
           <Link className="brand-bar rounded-xl px-4 py-3 text-sm font-semibold" href="/staff/my-week">{t('My Week')} →</Link>
         </div>
       </div>
+      {tasks.total > 0 && <Link href="/hr/tasks" className="workspace-card mb-4 p-4 flex flex-wrap justify-between gap-2 font-semibold">
+        <span>Store tasks →</span>
+        <span>{tasks.total} open · <span className={tasks.late ? 'text-red-700' : ''}>{tasks.late} overdue</span></span>
+      </Link>}
       {training.length > 0 && <Link href="/hr/inbox#training" className="workspace-card mb-4 flex flex-wrap justify-between gap-2 p-4 font-semibold">
         <span>Training Academy →</span>
         <span>{training.filter(r => r.own).length} for you{(actor.isDirector || actor.stores.length > 0) && ` · ${training.filter(r => !r.own).length} for your team`}</span>
