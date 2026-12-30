@@ -110,6 +110,13 @@ export async function changeProfile(data: FormData) {
     }
     const company = parseCompany(Object.fromEntries(data));
     const origin = portalOrigin(field('origin'));
+    if(action==='wizard'){
+      const modules = parseModules(data.getAll('module'));
+      if(revision!==0||!company||!origin||!modules)return 'invalid';
+      await sql`INSERT INTO portal_client_profiles(scope,owner_id,id,settings,origin,package_modules)
+        VALUES(${scope},${owner},${id},${JSON.stringify(company)}::jsonb,${origin},${modules}::text[])`;
+      return 'saved';
+    }
     if (action !== 'save' || !company || origin === null) return 'invalid';
     const settings = JSON.stringify(company);
     const rows =

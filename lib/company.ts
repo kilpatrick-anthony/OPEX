@@ -19,7 +19,9 @@ export function parseCompany(input: Partial<Company>): Company | null {
     if (key === 'colour') {
       if (!/^#[a-f0-9]{6}$/i.test(value)) return null;
     } else if (key === 'logo') {
-      if (value && value !== defaults.logo) {
+      if (value.startsWith('data:image/png;base64,')) {
+        if(value.length>160000 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(value))return null;
+      } else if (value && value !== defaults.logo) {
         try {
           const url = new URL(value);
           if (url.protocol !== 'https:' || url.username || url.password || value.length > 1024) return null;
@@ -104,3 +106,4 @@ export function comparePortal(
     enabled,
   };
 }
+

@@ -1,3 +1,4 @@
+import { CreateCompany } from './CreateCompany';
 import { AccessLink } from './AccessLink';
 import { subscriptionAllows } from '@/lib/clientAccess';
 import { CheckPortal } from '../PortalCheck';
@@ -24,6 +25,13 @@ const messages = new Map([
   ['duplicate', 'This profile or portal address already exists. Review the directory before retrying.'],
   ['stale', 'Profile changed. Reopen it to review the latest version.'],
 ]);
+async function create(data: FormData) {
+  'use server';
+  if (data.get('action') !== 'wizard') return 'invalid';
+  const result = await changeProfile(data);
+  revalidatePath(home);
+  return result;
+}
 async function save(data: FormData) {
   'use server';
   const result = await changeProfile(data);
@@ -55,7 +63,7 @@ export default async function Directory({
   );
   const { company } = await getCompany();
   const current = list.find((p) => p.id === q.edit && !p.archived);
-  if (q.edit && q.edit !== 'new' && !current) notFound();
+  if (q.edit && q.edit !== 'new' && q.edit !== 'create' && !current) notFound();
   const message = messages.get(q.result ?? '');
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
@@ -63,7 +71,13 @@ export default async function Directory({
         ← {q.edit ? 'Client dashboard' : company.name + ' settings'}
       </Link>
       <h1 className="my-4 text-3xl font-semibold">
-        {q.edit ? (current ? 'Edit profile' : 'New company profile') : 'Client dashboard'}
+        {q.edit === 'create'
+          ? 'Create company'
+          : q.edit
+            ? current
+              ? 'Edit profile'
+              : 'New company profile'
+            : 'Client dashboard'}
       </h1>
       <p className="mb-5 text-slate-600">
         Only you can see your client list. Each business needs its own portal and database. Saving a package
@@ -75,7 +89,9 @@ export default async function Directory({
           {message}
         </p>
       )}
-      {q.edit ? (
+      {q.edit === 'create' ? (
+        <CreateCompany id={randomUUID()} create={create} />
+      ) : q.edit ? (
         <BrandEditor
           key={current?.id ?? 'new'}
           initial={current?.company ?? { ...clientDefaults, name: '' }}
@@ -85,8 +101,11 @@ export default async function Directory({
         />
       ) : (
         <>
-          <Link href={home + '?edit=new'} className="brand-bar rounded-xl p-3 inline-block font-semibold">
-            Add company
+          <Link href={home + '?edit=create'} className="brand-bar rounded-xl p-3 inline-block font-semibold">
+            Create company
+          </Link>
+          <Link href={home + '?edit=new'} className="hr-link ml-4 inline-block py-3">
+            Add profile only
           </Link>
           <nav aria-label="Client overview" className="my-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {['All clients', 'Trial', 'Active', 'Review due'].map((label) => (

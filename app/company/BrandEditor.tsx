@@ -29,14 +29,14 @@ export function BrandEditor({
   const clean = parseCompany(values);
   async function importBrand(file: File) {
     try {
-      if (file.size > 16384) throw Error();
+      if (file.size > 180000) throw Error();
       const input = JSON.parse(await file.text());
       const parsed = input?.version === 1 && parseCompany(input.brand);
       if (!parsed) throw Error();
       setValues(parsed);
       setNotice('Brand loaded for review. Save to apply.');
     } catch {
-      setNotice('Choose a valid portal branding JSON file under 16 KB.');
+      setNotice('Choose a valid portal branding JSON file under 180 KB.');
     }
   }
   return (
@@ -105,16 +105,31 @@ export function BrandEditor({
             {labels[key]}
             <input
               name={key}
-              type={key === 'colour' ? 'color' : 'text'}
+              type={
+                key === 'colour'
+                  ? 'color'
+                  : key === 'logo' && values.logo.startsWith('data:')
+                    ? 'hidden'
+                    : 'text'
+              }
               required={key !== 'logo'}
               className="h-11 w-full min-w-0 rounded-lg border px-3 font-normal"
-              maxLength={key === 'logo' ? 1024 : 40}
+              maxLength={key === 'logo' ? 160000 : 40}
               value={values[key]}
               onChange={(e) => setValues({ ...values, [key]: e.target.value })}
             />
           </label>
           {key === 'logo' && (
             <p className="mt-1 text-sm text-slate-600">
+              {values.logo.startsWith('data:') && (
+                <button
+                  type="button"
+                  className="underline mr-2"
+                  onClick={() => setValues({ ...values, logo: '' })}
+                >
+                  Remove uploaded logo
+                </button>
+              )}{' '}
               Use a light logo for dark headers. Clear to display the company name.
             </p>
           )}
