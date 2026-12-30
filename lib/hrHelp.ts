@@ -16,6 +16,9 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
     { title: 'Find shifts and record time', steps: [
       'Open My shifts with your personal login. Choose Clock in when you start and Clock out when you finish. Report missed punches to your store lead.',
       'Store leads and directors can choose a store, add draft shifts and publish them. An earlier finish time means the following day.',
+      'Mark whole days unavailable before scheduling. To exchange published shifts at one store, share the private swap code under Request swap, request a swap, then have the other employee accept. A separate manager approves both shifts. Cancel an unresolved swap before clocking in.',
+      'Start and end each break. Request corrections after work with actual local times, unpaid minutes and a reason. A different manager reviews corrections and confirms unpaid minutes for ordinary shifts.',
+      'Directors can enter the verified rate on each shift and download approved hours by store. Blank rate and cost fields need review. The calculation uses elapsed time rounded to the nearest minute less confirmed unpaid minutes.',
       'To replace a shift before clock-in, cancel it and publish the replacement. Tell the employee about any change.',
     ] },
   ],

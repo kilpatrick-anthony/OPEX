@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getHrActor } from '@/lib/hrAccess';
+import { minutesField, reviewAction } from '@/lib/shiftReview';
 import { clockMinutes } from '@/lib/hrAttendance';
 import { changeShift, draftShift, punch } from '@/lib/hrRosterDb';
 import { dublinDate } from '@/lib/hrTypes';
@@ -20,19 +21,32 @@ export async function rosterAction(data: FormData) {
   const from = field('from');
   const to = field('to');
   let date = isDate(field('week')) ? field('week') : dublinDate();
+  const version = formId(field('version'));
+  const planned = minutesField(field('planned'));
   let success = false;
   try {
-    if (action === 'draft' && store && person && isDate(day) && day >= dublinDate()
-        && clockMinutes(from) !== null && clockMinutes(to) !== null && from !== to) {
-      success = await draftShift(actor, store, person, day, from, to);
+    if (
+      action === 'draft' &&
+      planned !== null &&
+      store &&
+      person &&
+      isDate(day) &&
+      day >= dublinDate() &&
+      clockMinutes(from) !== null &&
+      clockMinutes(to) !== null &&
+      from !== to
+    ) {
+      success = await draftShift(actor, store, person, day, from, to, planned);
       if (success) date = day;
-    } else if (store && id && (action === 'cancel' || action === 'publish')) {
-      success = await changeShift(actor, store, id, action === 'publish');
-    } else if (!store && id && (action === 'in' || action === 'out')) {
-      success = await punch(actor, id, action === 'in');
+    } else if (store && id && version && (action === 'cancel' || action === 'publish')) {
+      success = await changeShift(actor, store, id, action === 'publish', version);
+    } else if (!store && id && version && (action === 'in' || action === 'out')) {
+      success = await punch(actor, id, action === 'in', version);
+    } else {
+      success = await reviewAction(actor, data);
     }
   } catch {
-    redirect('/hr/roster?result=retry');
+    redirect(`/hr/roster?date=${date}&store=${store ?? ''}&result=retry`);
   }
   revalidatePath('/hr/roster');
   const result = success ? action : action === 'draft' ? 'invalid' : 'stale';
