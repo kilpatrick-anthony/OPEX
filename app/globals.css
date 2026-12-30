@@ -150,42 +150,42 @@ a.workspace-card:hover { border-color: var(--company); }
   body :is(input,textarea,select):not([type=checkbox],[type=radio]) { font-size: 16px; }
 }
 
-.finance {
+:is(.finance, .inspections) {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.finance h1 {
+:is(.finance, .inspections) h1 {
   letter-spacing: -.025em;
 }
-.finance .shadow-card {
+:is(.finance, .inspections) .shadow-card {
   border-radius: 1.125rem;
   box-shadow: 0 3px 12px rgba(15,23,42,.04);
 }
-.finance :is(input, select, textarea) {
+:is(.finance, .inspections) :is(input, select, textarea) {
   min-width: 0;
   max-width: 100%;
 }
-.finance button.bg-sky-600:not([role=switch]) {
+:is(.finance, .inspections) button.bg-sky-600:not([role=switch]) {
   background: var(--brand-fill);
 }
-.finance button.rounded-md { border-radius: .75rem; }
-.finance :is(button, select):not([role=switch], .rdp-button) { min-height: 44px; }
+:is(.finance, .inspections) button.rounded-md { border-radius: .75rem; }
+:is(.finance, .inspections) :is(button, select):not([role=switch], .rdp-button, .min-h-16) { min-height: 44px; }
 .expense-calendar .rdp-opex {
   --rdp-cell-size: min(40px, calc((100vw - 44px) / 7));
 }
 @media (max-width: 1023px) {
-  .finance.container { padding-block: 1.25rem; }
-  .finance .shadow-card.p-6 { padding: .875rem; }
-  .finance h1 { font-size: 1.5rem; line-height: 1.25; }
-  .finance :has(> .expense-list) {
+  :is(.finance, .inspections).container { padding-block: 1.25rem; }
+  :is(.finance, .inspections) .shadow-card.p-6 { padding: .875rem; }
+  :is(.finance, .inspections) h1 { font-size: 1.5rem; line-height: 1.25; }
+  :is(.finance, .inspections) :has(> :is(.expense-list, .inspection-list)) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
     background: transparent;
   }
-  .expense-list thead { display: none; }
-  .expense-list, .expense-list tbody { display: block; width: 100%; }
-  .expense-list tbody tr {
+  :is(.expense-list, .inspection-list) thead { display: none; }
+  :is(.expense-list, .inspection-list), :is(.expense-list, .inspection-list) tbody { display: block; width: 100%; }
+  :is(.expense-list, .inspection-list) tbody tr {
     display: block;
     margin-bottom: .75rem;
     padding: .5rem .875rem;
@@ -193,7 +193,7 @@ a.workspace-card:hover { border-color: var(--company); }
     border-radius: 1rem;
     border: 1px solid #dbe3eb;
   }
-  .expense-list td {
+  :is(.expense-list, .inspection-list) td {
     display: block;
     white-space: normal;
     width: 100%;
@@ -201,14 +201,14 @@ a.workspace-card:hover { border-color: var(--company); }
     padding: .45rem 0;
     text-align: right;
   }
-  .expense-list td[data-label] {
+  :is(.expense-list, .inspection-list) td[data-label] {
     display: grid;
     grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
     gap: .25rem .5rem;
     align-items: center;
     justify-items: end;
   }
-  .expense-list td[data-label]::before {
+  :is(.expense-list, .inspection-list) td[data-label]::before {
     content: attr(data-label);
     justify-self: start;
     color: #475569;
@@ -217,9 +217,50 @@ a.workspace-card:hover { border-color: var(--company); }
     font-style: normal;
     font-size: .8125rem;
   }
-  .expense-list td[data-label] > * { grid-column: 2; max-width: 100%; }
+  :is(.expense-list, .inspection-list) td[data-label] > * { grid-column: 2; max-width: 100%; }
   .expense-list td[data-label="Select"]:not(:has(input)) { display: none; }
   .expense-list input[type=checkbox] { width: 1.5rem; height: 1.5rem; }
   .expense-list td[data-label="Amount"] { font-weight: 700; font-size: 1rem; }
   .expense-list tr:has(input:checked) { border-color: var(--company); }
+}
+
+.inspections .photo-choice {
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 1px solid #cbd5e1;
+  border-radius: .75rem;
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inspections .photo-choice:first-child { display: flex; }
+.inspections .photo-choice:focus-within { outline: 2px solid var(--company); }
+.inspections fieldset:disabled .photo-choice { opacity: .5; cursor: default; }
+.inspections progress { accent-color: var(--company); }
+@media (max-width: 1023px) {
+  .inspection-list { min-width: 0; }
+  .inspection-list td[data-label="Store"] { font-size: 1rem; }
+  .inspection-list td[data-label="Actions"] { display: block; }
+  .inspection-list td[data-label="Actions"]::before { display: none; }
+  .inspection-list a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 767px) {
+  body:has(.active-inspection) .workspace-dock { display: none; }
+  .active-inspection .inspection-progress {
+    position: sticky;
+    top: 4.25rem;
+    z-index: 20;
+  }
+  .inspections .photo-choice { display: flex; }
+  .active-inspection .inspection-controls {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 35;
+    padding: .625rem 1rem calc(.625rem + env(safe-area-inset-bottom));
+    background: white;
+    border-top: 1px solid #e2e8f0;
+  }
+  .inspection-controls button { flex: 1; padding-inline: .5rem; }
+  .active-inspection :is(button, input, textarea, select) { scroll-margin-block: 10rem 6rem; }
 }

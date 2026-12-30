@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -92,6 +93,7 @@ function monthLabel(dateText: string) {
 }
 
 export default function OakerDashboardPage() {
+  const company = useCompany();
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [stores, setStores] = useState<Store[]>([]);
@@ -108,12 +110,12 @@ export default function OakerDashboardPage() {
     try {
       const response = await fetch('/api/oaker?mode=express', { cache: 'no-store' });
       const payload = (await readJsonSafely(response)) as OakerPayload | null;
-      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load OAKER dashboard'));
+      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load dashboard'));
 
       setStores(Array.isArray(payload?.stores) ? payload.stores : []);
       setInspections(Array.isArray(payload?.inspections) ? payload.inspections : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load OAKER dashboard');
+      setError(err instanceof Error ? err.message : 'Failed to load dashboard');
     } finally {
       setLoading(false);
     }
@@ -228,7 +230,7 @@ export default function OakerDashboardPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <OakerNavbar />
-        <main className="container py-10 text-sm text-slate-500">Loading OAKER dashboard...</main>
+        <main className="container inspections py-10 text-sm text-slate-500">Loading dashboard...</main>
       </div>
     );
   }
@@ -237,7 +239,7 @@ export default function OakerDashboardPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <OakerNavbar />
-        <main className="container py-10">
+        <main className="container inspections py-10">
           <p className="text-sm text-rose-600">{error}</p>
           <Button className="mt-4" onClick={loadDashboard}>Retry</Button>
         </main>
@@ -248,13 +250,13 @@ export default function OakerDashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OakerNavbar />
-      <main className="container w-full overflow-hidden pb-6 pt-8 md:py-10">
+      <main className="container inspections w-full overflow-hidden pb-6 pt-8 md:py-10">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm uppercase tracking-widest text-emerald-600">OAKER Experience</p>
-            <h1 className="mt-1 text-2xl font-semibold text-slate-900 sm:text-3xl">OAKER Experience Dashboard</h1>
+            <p className="text-sm uppercase tracking-widest text-emerald-600">{company.oaker}</p>
+            <h1 className="mt-1 text-2xl font-semibold text-slate-900 sm:text-3xl">Dashboard</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-500">
-              Estate-level scoring, store ranking, and standards signals from the latest OAKER Experience checks.
+              Estate-level scoring, store ranking, and standards signals from the latest checks.
             </p>
           </div>
           <Link
@@ -314,7 +316,7 @@ export default function OakerDashboardPage() {
         </div>
 
         <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <Card title="OAKER Score Trend" description="Average score by inspection month." className="min-w-0 space-y-4">
+          <Card title="Score Trend" description="Average score by inspection month." className="min-w-0 space-y-4">
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trendData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
@@ -375,7 +377,7 @@ export default function OakerDashboardPage() {
         <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[1fr_1fr]">
           <Card title="Store League Table" description="Latest score by store." className="min-w-0 space-y-4">
             <div className="-mx-2 overflow-x-auto px-2">
-              <Table className="min-w-[560px]">
+              <Table className="inspection-list min-w-[560px]">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">Rank</th>
@@ -387,10 +389,10 @@ export default function OakerDashboardPage() {
                 <tbody>
                   {leagueTable.map((store) => (
                     <TableRow key={store.id}>
-                      <TableCell className="font-semibold text-slate-500">#{store.rank}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{store.storeName}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{store.percentage.toFixed(1)}%</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Rank" className="font-semibold text-slate-500">#{store.rank}</TableCell>
+                      <TableCell data-label="Store" className="font-semibold text-slate-900">{store.storeName}</TableCell>
+                      <TableCell data-label="Score" className="font-semibold text-slate-900">{store.percentage.toFixed(1)}%</TableCell>
+                      <TableCell data-label="Rating">
                         <span className={`rounded-full px-3 py-1 text-xs font-medium ${RATING_STYLES[store.rating] ?? 'bg-slate-100 text-slate-700'}`}>
                           {store.rating}
                         </span>
@@ -433,7 +435,7 @@ export default function OakerDashboardPage() {
         </div>
 
         <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[0.85fr_1.15fr]">
-          <Card title="Check Mix" description="Full Experience versus Express checks." className="min-w-0 space-y-4">
+          <Card title="Check Mix" description="Full versus Express checks." className="min-w-0 space-y-4">
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={modeMix} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -451,9 +453,9 @@ export default function OakerDashboardPage() {
             </div>
           </Card>
 
-          <Card title="Recent Checks" description="Latest submitted OAKER activity." className="min-w-0 space-y-4">
+          <Card title="Recent Checks" description="Latest submitted activity." className="min-w-0 space-y-4">
             <div className="-mx-2 overflow-x-auto px-2">
-              <Table className="min-w-[640px]">
+              <Table className="inspection-list min-w-[640px]">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">Store</th>
@@ -466,13 +468,13 @@ export default function OakerDashboardPage() {
                 <tbody>
                   {scopedInspections.slice(0, 10).map((inspection) => (
                     <TableRow key={inspection.id}>
-                      <TableCell className="font-semibold text-slate-900">{inspection.storeName}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
-                      <TableCell className="capitalize text-slate-600">{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
-                      <TableCell className="text-slate-500">
+                      <TableCell data-label="Store" className="font-semibold text-slate-900">{inspection.storeName}</TableCell>
+                      <TableCell data-label="Score" className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
+                      <TableCell data-label="Mode" className="capitalize text-slate-600">{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
+                      <TableCell data-label="Inspector" className="text-slate-500">
                         <span className="inline-flex items-center gap-1.5">{inspection.inspectorName}{inspection.isOfficial ? <span title="Official check" className="text-amber-500">★</span> : null}</span>
                       </TableCell>
-                      <TableCell className="text-slate-500">{formatDate(inspection.submittedAt)}</TableCell>
+                      <TableCell data-label="Date" className="text-slate-500">{formatDate(inspection.submittedAt)}</TableCell>
                     </TableRow>
                   ))}
                 </tbody>

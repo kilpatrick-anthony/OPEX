@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useCurrentUser } from '@/lib/userContext';
@@ -55,6 +56,7 @@ function Summary({ actions }: { actions: Action[] }) {
 }
 
 export default function ActionPlans() {
+  const company = useCompany();
   const [plan, setPlan] = useState<Plan>();
   const [store, setStore] = useState(0);
   const [filter, setFilter] = useState<Filter>('Outstanding');
@@ -97,10 +99,10 @@ export default function ActionPlans() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <OakerNavbar />
-      <main className="container space-y-5 pb-12">
+      <main className="container inspections space-y-5 pb-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-purple-800">OAKER Experience</p>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-purple-800">{company.oaker}</p>
             <h1 className="mt-1 text-3xl font-bold tracking-tight">Action Plans</h1>
           </div>
           <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">

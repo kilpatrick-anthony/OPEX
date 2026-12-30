@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { compressPhoto, discardPhotos } from '@/lib/photoUpload';
 import { PHOTOS_PER_CHECK, PHOTOS_PER_QUESTION, photoId, photoLimitError } from '@/lib/oakerPhotos';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -130,6 +131,7 @@ function hydrateDraftResponses(responses: CheckDraft['responses']): Record<numbe
 }
 
 export default function OakerPage() {
+  const company = useCompany();
   const router = useRouter();
   const pageTitleRef = useRef<HTMLDivElement | null>(null);
   const activeQuestionRef = useRef<HTMLDivElement | null>(null);
@@ -163,6 +165,7 @@ export default function OakerPage() {
   const photoCount = Object.values(responses).reduce((sum, response) => sum + response.photos.length, 0);
   const atQuestionLimit = currentResponse?.photos.length === PHOTOS_PER_QUESTION;
   const atCheckLimit = photoCount >= PHOTOS_PER_CHECK;
+  const firstMissing = questions.findIndex(question => !responses[question.id]?.answer);
   const completedCount = questions.filter((question) => responses[question.id]?.answer).length;
 
   const selectedStoreName = stores.find((store) => String(store.id) === storeId)?.name ?? '';
@@ -237,7 +240,7 @@ export default function OakerPage() {
       if (nextStoreId) params.set('storeId', nextStoreId);
       const response = await fetch(`/api/oaker?${params.toString()}`, { cache: 'no-store' });
       const payload = (await readJsonSafely(response)) as OakerPayload | null;
-      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load OAKER data'));
+      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load data'));
       const nextQuestions = Array.isArray(payload?.template?.questions) ? payload.template.questions : [];
       if (version !== loadVersion.current) return [];
       const availableStores = Array.isArray(payload?.stores) ? payload.stores : [];
@@ -253,7 +256,7 @@ export default function OakerPage() {
       if (!nextStoreId && payload?.stores?.length === 1) setStoreId(String(payload.stores[0].id));
       return nextQuestions;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load OAKER data');
+      setError(err instanceof Error ? err.message : 'Failed to load data');
       return [];
     } finally {
       if (version === loadVersion.current) setLoading(false);
@@ -262,7 +265,7 @@ export default function OakerPage() {
 
   useEffect(() => {
     if (!user || active) return;
-    loadOaker(mode, storeId).catch(() => setError('Failed to refresh OAKER template'));
+    loadOaker(mode, storeId).catch(() => setError('Failed to refresh template'));
   }, [user?.id, storeId, active]);
 
   function scrollToPageTitle(behavior: ScrollBehavior = 'smooth') {
@@ -275,16 +278,10 @@ export default function OakerPage() {
 
   useEffect(() => {
     if (!active) return;
-    window.requestAnimationFrame(() => {
-      pageTitleRef.current?.scrollIntoView({ block: 'start' });
+    const frame = window.requestAnimationFrame(() => {
+      activeQuestionRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     });
-  }, [active]);
-
-  useEffect(() => {
-    if (!active) return;
-    window.requestAnimationFrame(() => {
-      activeQuestionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
+    return () => window.cancelAnimationFrame(frame);
   }, [active, currentIndex]);
 
   useEffect(() => setPhotoError(''), [currentIndex]);
@@ -440,11 +437,11 @@ export default function OakerPage() {
         }),
       });
       const payload = await readJsonSafely(response) as SubmitPayload;
-      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to submit OAKER check'));
+      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to submit check'));
       if (payload.emailStatus?.sent) {
-        setSuccess(`OAKER check submitted successfully. Email queued for ${payload.emailStatus.recipientCount} recipient${payload.emailStatus.recipientCount === 1 ? '' : 's'}.`);
+        setSuccess(`Check submitted successfully. Email queued for ${payload.emailStatus.recipientCount} recipient${payload.emailStatus.recipientCount === 1 ? '' : 's'}.`);
       } else {
-        setSuccess(`OAKER check submitted successfully, but the email was not sent (${payload.emailStatus?.reason ?? 'unknown reason'}).`);
+        setSuccess(`Check submitted successfully, but the email was not sent (${payload.emailStatus?.reason ?? 'unknown reason'}).`);
       }
       setActive(false);
       setResponses({});
@@ -452,7 +449,8 @@ export default function OakerPage() {
       discardDraft(true);
       scrollToPageTitle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit OAKER check');
+      setError(err instanceof Error ? err.message : 'Failed to submit check');
+      activeQuestionRef.current?.scrollIntoView({ block: 'start' });
     } finally {
       setSubmitting(false);
     }
@@ -464,10 +462,10 @@ export default function OakerPage() {
     try {
       const response = await fetch(`/api/oaker/${id}`, { cache: 'no-store' });
       const payload = (await readJsonSafely(response)) as { inspection?: InspectionDetail } | null;
-      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load OAKER report'));
+      if (!response.ok) throw new Error(getApiErrorMessage(response, payload, 'Failed to load report'));
       if (payload?.inspection) setSelectedReport(payload.inspection);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load OAKER report');
+      setError(err instanceof Error ? err.message : 'Failed to load report');
     } finally {
       setLoadingReport(false);
     }
@@ -478,12 +476,12 @@ export default function OakerPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OakerNavbar />
-      <main className="container py-6 md:py-10">
+      <main className="container inspections py-6 md:py-10">
         {!active ? (
           <div className="mx-auto max-w-5xl space-y-6">
             <div ref={pageTitleRef} className="flex scroll-mt-28 flex-col gap-2">
               <p className="text-sm uppercase tracking-widest text-sky-600">Store standards</p>
-              <h1 className="text-3xl font-semibold text-slate-900">OAKER Experience</h1>
+              <h1 className="text-3xl font-semibold text-slate-900">{company.oaker}</h1>
               <p className="max-w-3xl text-sm text-slate-500">
                 Complete full standards inspections or adaptive Express self-checks with scoring, feedback, and photo evidence.
               </p>
@@ -492,7 +490,7 @@ export default function OakerPage() {
             {error ? <p className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
             {success ? <p className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</p> : null}
 
-            <Card title="Choose Store" description="Select the store before starting an OAKER Experience check.">
+            <Card title="Choose Store" description="Choose where you’re carrying out the check.">
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block text-sm font-medium text-slate-700">
                   Store
@@ -530,7 +528,7 @@ export default function OakerPage() {
                     <p className="text-xs font-semibold uppercase tracking-widest text-amber-700">Saved progress</p>
                     <h2 className="mt-2 text-2xl font-semibold text-amber-950">Resume check</h2>
                     <p className="mt-1 text-sm text-amber-800">
-                      {stores.find((store) => String(store.id) === draft.storeId)?.name ?? 'Saved store'} · {draft.mode === 'express' ? 'OAKER Express' : 'Full OAKER Experience'} · saved {new Date(draft.updatedAt).toLocaleString('en-IE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {stores.find((store) => String(store.id) === draft.storeId)?.name ?? 'Saved store'} · {draft.mode === 'express' ? 'Express' : 'Full check'} · saved {new Date(draft.updatedAt).toLocaleString('en-IE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
                   <span className="rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white">Resume</span>
@@ -556,13 +554,13 @@ export default function OakerPage() {
               >
                 <p className="text-xs font-semibold uppercase tracking-widest text-emerald-600">Full inspection</p>
                 <div className="mt-6 flex-1">
-                  <h2 className="text-3xl font-semibold text-slate-900">Complete a full OAKER Experience</h2>
+                  <h2 className="text-3xl font-semibold text-slate-900">Complete a full check</h2>
                   <p className="mt-4 text-sm leading-6 text-slate-500">
-                    Run the complete store standards visit with every OAKER Experience question.
+                    Run the complete store standards visit with every standard.
                   </p>
                 </div>
                 <span className="mt-8 inline-flex self-start rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white">
-                  Start full OAKER Experience
+                  Start full check
                 </span>
               </button>
 
@@ -574,39 +572,58 @@ export default function OakerPage() {
               >
                 <p className="text-xs font-semibold uppercase tracking-widest text-sky-600">Quick sense check</p>
                 <div className="mt-6 flex-1">
-                  <h2 className="text-3xl font-semibold text-slate-900">Complete an OAKER Express</h2>
+                  <h2 className="text-3xl font-semibold text-slate-900">Complete an Express check</h2>
                   <p className="mt-4 text-sm leading-6 text-slate-500">
                     {expressDescription || 'Run the adaptive quick check focused on the highest-priority standards.'}
                   </p>
                 </div>
                 <span className="mt-8 inline-flex self-start rounded-xl bg-sky-600 px-5 py-3 text-sm font-semibold text-white">
-                  Start OAKER Express
+                  Start Express
                 </span>
               </button>
             </div>
           </div>
         ) : isReportStep || (currentQuestion && currentResponse) ? (
-          <div className="mx-auto max-w-3xl space-y-4">
-            <div ref={pageTitleRef} className="flex scroll-mt-28 flex-col gap-2">
+          <div className="active-inspection mx-auto max-w-3xl space-y-4">
+            <div className="hidden md:flex scroll-mt-28 flex-col gap-2">
               <p className="text-sm uppercase tracking-widest text-sky-600">Store standards</p>
-              <h1 className="text-3xl font-semibold text-slate-900">OAKER Experience</h1>
+              <h1 className="text-3xl font-semibold text-slate-900">{company.oaker}</h1>
               <p className="max-w-3xl text-sm text-slate-500">
                 Complete full standards inspections or adaptive Express self-checks with scoring, feedback, and photo evidence.
               </p>
             </div>
 
-            {error ? <p className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+
             {success ? <p className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</p> : null}
 
-            <div ref={activeQuestionRef} className="flex scroll-mt-6 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <div ref={activeQuestionRef} className="scroll-mt-20 xl:scroll-mt-32" />
+            <div className="inspection-progress relative flex items-center justify-between gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <progress aria-label="Questions answered" className="absolute inset-x-0 bottom-0 h-1 w-full" value={completedCount} max={questions.length} />
               <div>
-                <p className="text-xs uppercase tracking-wide text-sky-600">{selectedStoreName} · {mode === 'express' ? 'Express' : 'Full Experience'}</p>
-                <p className="text-sm font-semibold text-slate-900">{isReportStep ? 'Report and submit' : `Question ${currentIndex + 1} of ${questions.length}`}</p>
+                <p className="text-xs uppercase tracking-wide text-sky-600">{selectedStoreName} · {mode === 'express' ? 'Express' : 'Full'}</p>
+                <p aria-live="polite" className="text-sm font-semibold text-slate-900">{isReportStep ? 'Report and submit' : `Question ${currentIndex + 1} of ${questions.length}`}</p>
               </div>
               <button type="button" disabled={!!upload || submitting} onClick={() => setActive(false)} className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
                 Exit
               </button>
             </div>
+
+            {error ? <p role="alert" className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
+            <select
+              aria-label="Jump to inspection section"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 md:hidden"
+              value=""
+              disabled={!!upload || submitting}
+              onChange={event => {
+                if (event.target.value) setCurrentIndex(Number(event.target.value));
+              }}
+            >
+              <option value="" disabled>Jump to section · {completedCount}/{questions.length} answered</option>
+              {sectionJumpLinks.map(link => (
+                <option key={link.section} value={link.index}>{link.section} · {link.done}/{link.total}</option>
+              ))}
+              <option value={questions.length}>Report and submit</option>
+            </select>
 
             {isReportStep ? (
               <Card className="space-y-5">
@@ -618,7 +635,7 @@ export default function OakerPage() {
                   </p>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Answered</p>
                     <p className="mt-1 text-2xl font-semibold text-slate-900">{completedCount}/{questions.length}</p>
@@ -640,6 +657,11 @@ export default function OakerPage() {
                   </div>
                 </div>
 
+                {firstMissing >= 0 && (
+                  <Button type="button" variant="secondary" disabled={!!upload || submitting} onClick={() => setCurrentIndex(firstMissing)}>
+                    Go to first unanswered question ({questions.length - completedCount} left)
+                  </Button>
+                )}
                 <label className="block text-sm font-medium text-slate-700">
                   Overall report notes
                   <textarea
@@ -651,11 +673,11 @@ export default function OakerPage() {
                   />
                 </label>
 
-                <div className="flex items-center justify-between gap-3 pt-2">
+                <div className="inspection-controls flex items-center justify-between gap-3 pt-2">
                   <Button type="button" variant="secondary" onClick={() => setCurrentIndex(Math.max(0, questions.length - 1))} disabled={submitting || !!upload}>
                     Previous
                   </Button>
-                  <Button type="button" onClick={submitCheck} disabled={submitting || !!upload}>
+                  <Button type="button" onClick={submitCheck} disabled={firstMissing >= 0 || submitting || !!upload}>
                     {submitting ? (
                       <span className="inline-flex items-center gap-2">
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/60 border-t-white" aria-hidden="true" />
@@ -683,9 +705,10 @@ export default function OakerPage() {
                 {ANSWER_OPTIONS.map((answer) => (
                   <button
                     key={answer}
+                    aria-pressed={currentResponse.answer === answer}
                     type="button"
                     onClick={() => updateResponse(currentQuestion.id, { answer })}
-                    className={`min-h-14 rounded-2xl border px-3 py-3 text-sm font-bold transition-colors ${currentResponse.answer === answer ? ANSWER_STYLES[answer] : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'}`}
+                    className={`min-h-16 rounded-2xl border px-3 py-3 text-sm font-bold transition-colors ${currentResponse.answer === answer ? ANSWER_STYLES[answer] : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'}`}
                   >
                     {ANSWER_LABELS[answer]}
                   </button>
@@ -703,30 +726,23 @@ export default function OakerPage() {
                 />
               </label>
 
-              <label className="block text-sm font-medium text-slate-700">
-                Photos · {currentResponse.photos.length}/{PHOTOS_PER_QUESTION} for this question · {photoCount}/{PHOTOS_PER_CHECK} for this check
-                <input
-                  disabled={!!upload || atQuestionLimit || atCheckLimit}
-                  key={currentQuestion.id}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={(e) => handlePhotoChange(currentQuestion.id, e)}
-                  className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal file:mr-3 file:rounded-xl file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-sky-700"
-                />
-              </label>
-
-              <label className="inline-flex min-h-11 items-center rounded-xl border border-sky-200 bg-sky-50 px-4 text-sm font-semibold text-sky-800 focus-within:ring-2 has-[:disabled]:opacity-50 sm:hidden">
-                Take a photo
-                <input
-                  type="file"
-                  className="sr-only"
-                  capture="environment"
-                  accept="image/*"
-                  disabled={!!upload || atQuestionLimit || atCheckLimit}
-                  onChange={(e) => handlePhotoChange(currentQuestion.id, e)}
-                />
-              </label>
+              <fieldset disabled={!!upload || atQuestionLimit || atCheckLimit} className="min-w-0">
+                <legend className="text-sm font-medium text-slate-700">
+                  Photos · {currentResponse.photos.length}/{PHOTOS_PER_QUESTION} here · {photoCount}/{PHOTOS_PER_CHECK} total
+                </legend>
+                <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-1">
+                  <label className="photo-choice">
+                    Add photos
+                    <input type="file" className="sr-only" multiple accept="image/*"
+                      onChange={e => handlePhotoChange(currentQuestion.id, e)} />
+                  </label>
+                  <label className="photo-choice md:hidden">
+                    Take a photo
+                    <input type="file" className="sr-only" capture="environment" accept="image/*"
+                      onChange={e => handlePhotoChange(currentQuestion.id, e)} />
+                  </label>
+                </div>
+              </fieldset>
               <p role="status" className="text-sm font-medium text-slate-600">
                 {upload || (atCheckLimit ? 'Check photo limit reached. Remove a photo to add another.'
                   : atQuestionLimit ? 'Question photo limit reached. Remove a photo to add another.'
@@ -756,18 +772,18 @@ export default function OakerPage() {
                 </div>
               ) : null}
 
-              <div className="flex items-center justify-between gap-3 pt-2">
+              <div className="inspection-controls flex items-center justify-between gap-3 pt-2">
                 <Button type="button" variant="secondary" onClick={() => setCurrentIndex((index) => Math.max(0, index - 1))} disabled={!!upload || currentIndex === 0}>
                   Previous
                 </Button>
                 <Button type="button" disabled={!!upload} onClick={() => setCurrentIndex((index) => Math.min(questions.length, index + 1))}>
-                  Next
+                  {currentIndex + 1 === questions.length ? 'Review' : 'Next'}
                 </Button>
               </div>
             </Card>
             ) : null}
 
-            <Card title="Check Progress" description={`${completedCount} of ${questions.length} answered · ${photoCount}/${PHOTOS_PER_CHECK} photos.`}>
+            <Card className="hidden md:block" title="Check Progress" description={`${completedCount} of ${questions.length} answered · ${photoCount}/${PHOTOS_PER_CHECK} photos.`}>
               <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-sky-500" style={{ width: `${(completedCount / questions.length) * 100}%` }} />
               </div>
@@ -799,8 +815,8 @@ export default function OakerPage() {
 
       <Dialog
         open={!!selectedReport}
-        title={selectedReport ? `${selectedReport.storeName} OAKER Report` : 'OAKER Report'}
-        description={selectedReport ? `${selectedReport.mode === 'express' ? 'Express Check' : 'Full OAKER Experience'} by ${selectedReport.inspectorName}${selectedReport.isOfficial ? ' · ★ Official check' : ' · Local check'} on ${new Date(selectedReport.submittedAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+        title={selectedReport ? `${selectedReport.storeName} Report` : 'Report'}
+        description={selectedReport ? `${selectedReport.mode === 'express' ? 'Express Check' : 'Full check'} by ${selectedReport.inspectorName}${selectedReport.isOfficial ? ' · ★ Official check' : ' · Local check'} on ${new Date(selectedReport.submittedAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
         onClose={() => setSelectedReport(null)}
         className="max-h-[90vh] max-w-5xl overflow-y-auto"
       >
