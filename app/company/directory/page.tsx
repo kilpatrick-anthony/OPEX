@@ -1,3 +1,4 @@
+import { CheckPortal } from '../PortalCheck';
 import { SetupKit } from './SetupKit';
 import { ModulePicker } from '../ModulePicker';
 import { moduleKeys, clientDefaults } from '@/lib/company';
@@ -212,6 +213,10 @@ export default async function Directory({
                   origin={p.origin}
                   company={p.company}
                 />
+              )}
+              {!p.archived && p.origin && (
+                <CheckPortal key={'check-' + p.revision} id={p.id} origin={p.origin}
+                  company={p.company} assigned={p.modules} />
               )}
             </article>
           ))}

@@ -65,3 +65,42 @@ export function parseModules(input: unknown): ModuleKey[] | null {
   if (!Array.isArray(input) || !input.length || input.some(key => !moduleKeys.includes(key))) return null;
   return moduleKeys.filter(key => input.includes(key));
 }
+
+export type PortalReport = {
+  format: 'portal-check-v1';
+  id: string;
+  origin: string;
+  created: number;
+  available: ModuleKey[];
+  enabled: ModuleKey[];
+};
+
+export function comparePortal(
+  input: unknown,
+  profile: { id: string; origin: string; assigned: ModuleKey[] | null },
+  now = Date.now(),
+) {
+  const report = input as Partial<PortalReport> | null;
+  const available = parseModules(report?.available);
+  const enabled = parseModules(report?.enabled);
+  if (report?.format !== 'portal-check-v1' || typeof report.created !== 'number' ||
+      !Number.isSafeInteger(report.created) || typeof report.id !== 'string' ||
+      typeof report.origin !== 'string' || !clientIdentity(report.id, report.origin) ||
+      !available || !enabled || enabled.some(key => !available.includes(key))) {
+    return { error: 'Choose a valid portal check file from Company settings.' };
+  }
+  if (report.id !== profile.id || report.origin !== profile.origin) {
+    return { error: 'The client ID or portal address differs. Check the deployment and selected client.' };
+  }
+  if (now - report.created > 86400000 || report.created > now + 300000) {
+    return { error: 'Check the device clock and download a fresh report. Reports expire after 24 hours.' };
+  }
+  const assigned = profile.assigned;
+  return {
+    created: report.created,
+    missing: assigned?.filter(key => !available.includes(key)) ?? [],
+    extra: assigned ? available.filter(key => !assigned.includes(key)) : [],
+    paused: available.filter(key => !enabled.includes(key)),
+    enabled,
+  };
+}

@@ -105,6 +105,13 @@ export function SetupKit({
               Clear FIRST_ADMIN_PASSWORD after setup and keep the file outside the repository.
             </li>
             <li>
+              Before the first sign-in, compare the new database with the setup file. This check only reads data.
+              <code className="block my-2 rounded-lg bg-slate-100 p-3 break-all">
+                node scripts/verify-client.mjs /path/to/client-setup.json
+              </code>
+              If the check fails, review the differences before deployment.
+            </li>
+            <li>
               Set a unique random NEXTAUTH_SECRET of at least 32 characters on the deployment. Set any public
               app URL to {origin}. Deploy, sign in at the new address and review the locations, budgets and
               roster settings.

@@ -1,4 +1,5 @@
-import { dedicated } from '@/lib/workspaceDb';
+import { ExportCheck } from './PortalCheck';
+import { dedicated, workspaceConnection } from '@/lib/workspaceDb';
 import { ModulePicker } from './ModulePicker';
 import { setModules } from '@/lib/moduleSettings';
 import '@/app/hr/hr.css';
@@ -78,6 +79,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
   await requireAdmin();
   const { company, revision, initial } = await getCompany();
   const modules=await getModules();
+  const { identity } = await workspaceConnection();
   const people=modules.enabled.includes('hr');
   const settings = people ? await policy().catch(() => null) : null;
   const sql = settings ? await rosterDatabase() : null;
@@ -102,6 +104,10 @@ export default async function Settings({ searchParams }: { searchParams: { resul
         <p className="text-sm text-slate-600">Choose at least one. Disabling a workspace pauses access for everyone, including administrators. Records and individual permissions are kept.</p>
         <button className="brand-bar rounded-xl p-3 font-semibold">Save workspaces</button>
       </form>
+      {identity && <ExportCheck report={{
+        format: 'portal-check-v1', ...identity, created: Date.now(),
+        available: modules.available, enabled: modules.enabled,
+      }} />}
       <BrandEditor key={revision} initial={company} resetBrand={initial} revision={revision} submit={update} />
       {!people ? null : settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">

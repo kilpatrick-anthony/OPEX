@@ -14,7 +14,7 @@ async function connect() {
   if (!dedicated) {
     const [row] = await sql`SELECT to_regclass('public.portal_identity') IS NOT NULL AS bound`;
     if (row.bound) throw Error('A client database requires its own deployment settings.');
-    return { sql, initial: defaults, available: [...moduleKeys] };
+    return { sql, identity: null, initial: defaults, available: [...moduleKeys] };
   }
   const expected = clientIdentity(process.env.CLIENT_PROFILE_ID || '', process.env.NEXTAUTH_URL || '');
   const publicUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -32,7 +32,7 @@ async function connect() {
   const initial = parseCompany(identity?.brand);
   const available = identity?.modules == null ? [...moduleKeys] : parseModules(identity.modules);
   if (!initial || !available) throw Error('Database does not match this workspace.');
-  return { sql, initial, available };
+  return { sql, identity: expected, initial, available };
 }
 
 let connection: ReturnType<typeof connect> | undefined;
@@ -46,3 +46,4 @@ export function workspaceConnection() {
 export async function workspaceSql() {
   return (await workspaceConnection()).sql;
 }
+
