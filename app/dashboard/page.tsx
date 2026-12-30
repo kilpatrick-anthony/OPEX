@@ -1,5 +1,7 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -64,6 +66,7 @@ const formatSpendAxisTick = new Intl.NumberFormat('en-IE', {
 }).format;
 
 export default function DashboardPage() {
+  const company = useCompany();
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [period, setPeriod] = useState<DashboardPeriod>('month');
@@ -135,6 +138,7 @@ export default function DashboardPage() {
   const chartSpendByStore = spendByStore.filter((store) => (
     store.name.replace(/\s+/g, '').toLowerCase() !== 'kildarevillage'
   ));
+  const largestSpend = Math.max(1, ...chartSpendByStore.map(store => store.total + store.pending));
   const totalBudget = spendByStore.reduce((sum, store) => sum + store.budget, 0);
   const totalSpent = spendByStore.reduce((sum, store) => sum + store.total, 0);
   const visiblePendingRequests = pendingRequests.filter((request) => (
@@ -143,7 +147,7 @@ export default function DashboardPage() {
   const pendingCount = pendingRequests.length;
   const pendingSpendCount = visiblePendingRequests.length;
   const pendingPipeline = visiblePendingRequests.reduce((sum, request) => sum + request.amount, 0);
-  const gaugeValue = totalBudget > 0 ? Math.min((totalSpent / totalBudget) * 100, 100) : 0;
+  const gaugeValue = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
   const gaugeColor = gaugeValue >= 90 ? '#ef4444' : gaugeValue >= 75 ? '#f59e0b' : '#0ea5e9';
   const canOpenApprovals = user?.role === 'director' || user?.role === 'super_admin';
 
@@ -151,7 +155,7 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Navbar />
-        <main className="container py-10 text-sm text-slate-500">Loading dashboard...</main>
+        <main className="finance container py-10 text-sm text-slate-500">Loading dashboard...</main>
       </div>
     );
   }
@@ -182,7 +186,7 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Navbar />
-        <main className="container py-10 text-sm text-slate-500">Loading dashboard…</main>
+        <main className="finance container py-10 text-sm text-slate-500">Loading dashboard…</main>
       </div>
     );
   }
@@ -191,7 +195,7 @@ export default function DashboardPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <Navbar />
-        <main className="container py-10">
+        <main className="finance container py-10">
           <p className="text-sm text-rose-600">{error || 'Failed to load dashboard data.'}</p>
           <Button className="mt-4" onClick={loadDashboard}>Retry</Button>
         </main>
@@ -202,11 +206,11 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm uppercase tracking-widest text-sky-600">Dashboard</p>
-            <h1 className="mt-1 text-3xl font-semibold text-slate-900">OPEX Performance</h1>
+            <h1 className="mt-1 text-3xl font-semibold text-slate-900">{company.opex} performance</h1>
             <p className="mt-1 text-sm text-slate-500">Live data from approved requests and budgets.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -230,43 +234,44 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+        <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="workspace-card min-w-0 p-3 sm:p-5">
             <p className="text-xs uppercase tracking-widest text-slate-500">Total spend</p>
-            <p className="mt-3 text-2xl sm:text-4xl font-semibold text-slate-900">{formatCurrency(totalSpent)}</p>
+            <p className="mt-3 text-lg sm:text-3xl tabular-nums font-semibold text-slate-900">{formatCurrency(totalSpent)}</p>
             <p className="mt-2 text-sm text-slate-500">of {formatCurrency(totalBudget)} budget</p>
             <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200">
-              <div className="h-full rounded-full transition-all" style={{ width: `${gaugeValue}%`, backgroundColor: gaugeColor }} />
+              <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(gaugeValue, 100)}%`, backgroundColor: gaugeColor }} />
             </div>
-            <p className="mt-2 text-xs text-slate-500">{Math.round(gaugeValue)}% utilised</p>
+            <p className="mt-2 text-xs text-slate-500">{totalBudget > 0 ? Math.round(gaugeValue) + '% utilised' : 'No budget set'}
+              {totalBudget > 0 && <strong className="ml-2">{formatCurrency(Math.abs(totalBudget - totalSpent))} {totalSpent > totalBudget ? 'over budget' : 'left'}</strong>}</p>
           </div>
 
           {canOpenApprovals ? (
             <Link
               href="/approval"
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card transition hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md"
+              className="workspace-card min-w-0 p-3 sm:p-5 transition hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md"
             >
               <p className="text-xs uppercase tracking-widest text-slate-500">Pending approvals</p>
-              <p className="mt-3 text-2xl sm:text-4xl font-semibold text-amber-600">{pendingCount}</p>
+              <p className="mt-3 text-lg sm:text-3xl tabular-nums font-semibold text-amber-600">{pendingCount}</p>
               <p className="mt-2 text-sm text-slate-500">Awaiting director sign-off</p>
             </Link>
           ) : (
-            <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+            <div className="workspace-card min-w-0 p-3 sm:p-5">
               <p className="text-xs uppercase tracking-widest text-slate-500">Pending approvals</p>
-              <p className="mt-3 text-2xl sm:text-4xl font-semibold text-amber-600">{pendingCount}</p>
+              <p className="mt-3 text-lg sm:text-3xl tabular-nums font-semibold text-amber-600">{pendingCount}</p>
               <p className="mt-2 text-sm text-slate-500">Awaiting director sign-off</p>
             </div>
           )}
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+          <div className="workspace-card min-w-0 p-3 sm:p-5">
             <p className="text-xs uppercase tracking-widest text-slate-500">Pending pipeline</p>
-            <p className="mt-3 text-2xl sm:text-4xl font-semibold text-amber-600">{formatCurrency(pendingPipeline)}</p>
+            <p className="mt-3 text-lg sm:text-3xl tabular-nums font-semibold text-amber-600">{formatCurrency(pendingPipeline)}</p>
             <p className="mt-2 text-sm text-slate-500">{pendingSpendCount} request{pendingSpendCount !== 1 ? 's' : ''} awaiting approval</p>
           </div>
 
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card">
+          <div className="workspace-card min-w-0 p-3 sm:p-5">
             <p className="text-xs uppercase tracking-widest text-slate-500">Projected period end</p>
-            <p className="mt-3 text-2xl sm:text-4xl font-semibold text-slate-900">{formatCurrency(totalSpent + pendingPipeline)}</p>
+            <p className="mt-3 text-lg sm:text-3xl tabular-nums font-semibold text-slate-900">{formatCurrency(totalSpent + pendingPipeline)}</p>
             <p className="mt-2 text-sm text-slate-500">
               {period === 'month' ? 'If all pending approved this month' : period === 'week' ? 'If all pending approved this week' : 'If all pending approved in this date range'}
             </p>
@@ -278,7 +283,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm uppercase tracking-widest text-slate-500">Spend by store</p>
-                <p className="mt-1 text-xs text-slate-400 sm:hidden">Swipe sideways to see all stores</p>
+
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-slate-600">Include warehouse</span>
@@ -294,8 +299,21 @@ export default function DashboardPage() {
                 </button>
               </div>
             </div>
-            <div className="-mx-2 overflow-x-auto px-2 pb-2 sm:mx-0 sm:px-0">
-              <div className="h-[350px] w-[960px] sm:w-full">
+            <ul className="space-y-4 lg:hidden">
+              {chartSpendByStore.map(store => <li key={store.name}>
+                <p className="font-semibold">{store.name}</p>
+                <div aria-hidden="true" className="my-2 flex h-2 overflow-hidden rounded-full bg-slate-100">
+                  <span className="bg-sky-500" style={{width: 100 * store.total / largestSpend + '%'}}/>
+                  <span className="bg-amber-500" style={{width: 100 * store.pending / largestSpend + '%'}}/>
+                </div>
+                <div className="flex flex-wrap justify-between gap-1 text-xs tabular-nums">
+                  <span className="text-sky-800">Approved {formatCurrency(store.total)}</span>
+                  <span className="text-amber-800">Pending {formatCurrency(store.pending)}</span>
+                </div>
+              </li>)}
+            </ul>
+            <div className="hidden lg:block">
+              <div className="h-[350px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartSpendByStore} margin={{ top: 0, right: 10, left: 0, bottom: 10 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -348,7 +366,7 @@ export default function DashboardPage() {
         <div className="mt-6">
           <Card title="Top 5 expenses" description="Highest approved spend requests for the selected period." className="space-y-4">
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="expense-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">#</th>
@@ -361,13 +379,13 @@ export default function DashboardPage() {
                 <tbody>
                   {dashboard.topExpenses.map((expense, index) => (
                     <TableRow key={expense.id}>
-                      <TableCell className="text-slate-400 font-medium">{index + 1}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{formatCurrency(expense.amount)}</TableCell>
-                      <TableCell>{expense.storeName}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="#" className="text-slate-400 font-medium">{index + 1}</TableCell>
+                      <TableCell data-label="Amount" className="font-semibold text-slate-900">{formatCurrency(expense.amount)}</TableCell>
+                      <TableCell data-label="Store">{expense.storeName}</TableCell>
+                      <TableCell data-label="Category">
                         <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">{expense.category}</span>
                       </TableCell>
-                      <TableCell>{expense.requesterName}</TableCell>
+                      <TableCell data-label="Requester">{expense.requesterName}</TableCell>
                     </TableRow>
                   ))}
                 </tbody>

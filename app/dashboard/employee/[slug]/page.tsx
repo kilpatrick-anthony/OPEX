@@ -1,5 +1,7 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -62,6 +64,7 @@ function unslugify(slug: string) {
 }
 
 export default function EmployeeDetailPage() {
+  const company = useCompany();
   const params   = useParams();
   const router   = useRouter();
   const slug     = Array.isArray(params.slug) ? params.slug[0] : (params.slug ?? '');
@@ -146,7 +149,7 @@ export default function EmployeeDetailPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
 
         {/* ── Breadcrumb ──────────────────────────────────────────────────── */}
         <div className="mb-6 flex items-center gap-2 text-sm text-slate-500">
@@ -218,7 +221,7 @@ export default function EmployeeDetailPage() {
           <Card className="gap-4">
             <div>
               <p className="text-sm uppercase tracking-widest text-slate-500">6-month spend trend</p>
-              <p className="mt-1 text-xs text-slate-400">Monthly OPEX versus {formatCurrency(monthlyBudget)} budget</p>
+              <p className="mt-1 text-xs text-slate-400">Monthly {company.opex} versus {formatCurrency(monthlyBudget)} budget</p>
             </div>
             <div className="flex-1 min-h-[14rem]">
               <ResponsiveContainer width="100%" height="100%">
@@ -325,7 +328,7 @@ export default function EmployeeDetailPage() {
               <p className="py-8 text-center text-sm text-slate-400">No requests match the selected filter.</p>
             ) : (
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="expense-list">
                   <TableHeader>
                     <tr>
                       <th className="px-4 py-3 text-left">Date</th>
@@ -339,16 +342,16 @@ export default function EmployeeDetailPage() {
                   <tbody>
                     {filteredRequests.map((req) => (
                       <TableRow key={req.id}>
-                        <TableCell className="text-sm text-slate-500 whitespace-nowrap">
+                        <TableCell data-label="Date" className="text-sm text-slate-500 whitespace-nowrap">
                           {new Date(req.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}
                         </TableCell>
-                        <TableCell className="text-sm text-slate-500 whitespace-nowrap">
+                        <TableCell data-label="Receipt Date" className="text-sm text-slate-500 whitespace-nowrap">
                           {req.dateOnReceipt ? new Date(`${req.dateOnReceipt.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }) : '-'}
                         </TableCell>
-                        <TableCell><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">{req.category}</span></TableCell>
-                        <TableCell className="max-w-sm text-sm text-slate-600">{req.description}</TableCell>
-                        <TableCell className="font-semibold text-slate-900 whitespace-nowrap">{formatCurrency(req.amount)}</TableCell>
-                        <TableCell>
+                        <TableCell data-label="Category"><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">{req.category}</span></TableCell>
+                        <TableCell data-label="Description" className="max-w-sm text-sm text-slate-600">{req.description}</TableCell>
+                        <TableCell data-label="Amount" className="font-semibold text-slate-900 whitespace-nowrap">{formatCurrency(req.amount)}</TableCell>
+                        <TableCell data-label="Status">
                           <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${STATUS_STYLES[req.status]}`}>{req.status}</span>
                         </TableCell>
                       </TableRow>

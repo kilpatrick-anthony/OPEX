@@ -1,5 +1,7 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -54,6 +56,7 @@ const STATUS_STYLES: Record<RequestStatus, string> = {
 const CATEGORIES = [...REQUEST_CATEGORIES].sort((a, b) => a.localeCompare(b));
 
 export default function RequestsPage() {
+  const company = useCompany();
   const { user, isLoading } = useCurrentUser();
   const router = useRouter();
 
@@ -75,7 +78,7 @@ export default function RequestsPage() {
   });
 
   const [receiptDataUrls, setReceiptDataUrls] = useState<string[]>([]);
-  const [fileInputKey, setFileInputKey] = useState(0);
+  const [readingReceipts, setReadingReceipts] = useState(false);
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -149,15 +152,18 @@ export default function RequestsPage() {
 
   async function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
-    if (files.length === 0) { setReceiptDataUrls([]); return; }
+    if (!files.length) return;
+    e.target.value = '';
+    setReadingReceipts(true);
     setError('');
     try {
-      const receipts = await readReceiptFiles(files);
+      const receipts = [...receiptDataUrls, ...await readReceiptFiles(files)];
       serializeReceiptRequestBody({ receipts });
       setReceiptDataUrls(receipts);
     } catch (err) {
-      e.target.value = '';
       setError(err instanceof Error ? err.message : 'Failed to read receipt files');
+    } finally {
+      setReadingReceipts(false);
     }
   }
 
@@ -304,6 +310,7 @@ export default function RequestsPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || readingReceipts) return;
     setError('');
     setSuccess('');
 
@@ -373,7 +380,7 @@ export default function RequestsPage() {
           : 'Request submitted successfully and is pending approval.',
       );
       setReceiptDataUrls([]);
-      setFileInputKey((k) => k + 1);
+
       setForm((prev) => ({
         ...prev,
         category: '',
@@ -429,15 +436,15 @@ export default function RequestsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
         <div className="mb-8">
           <p className="text-sm uppercase tracking-widest text-sky-600">Store and field requests</p>
-          <h1 className="mt-1 text-3xl font-semibold text-slate-900">OPEX Requests</h1>
+          <h1 className="mt-1 text-3xl font-semibold text-slate-900">{company.opex} requests</h1>
           <p className="mt-1 text-sm text-slate-500">Submit and track operational spend requests.</p>
         </div>
 
         <div className={`grid gap-8 ${isStoreStaff ? '' : 'xl:grid-cols-[1.2fr_0.8fr]'}`}>
-          <Card title="New OPEX Request" description="Submit a spend request for approval." className="space-y-8">
+          <Card title="New request" description="Submit a spend request for approval." className="space-y-8">
             <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
               <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
                 Requester
@@ -586,25 +593,33 @@ export default function RequestsPage() {
                 </div>
               </fieldset>
 
-              <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-                Receipt
-                <input
-                  key={fileInputKey}
-                  type="file"
-                  multiple
-                  accept="image/*,application/pdf"
-                  onChange={handleReceiptChange}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal file:mr-3 file:rounded-xl file:border-0 file:bg-sky-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-sky-700 hover:file:bg-sky-100"
-                />
-                {receiptDataUrls.length > 0 ? (
-                  <span className="text-xs font-normal text-slate-500">{receiptDataUrls.length} receipt{receiptDataUrls.length === 1 ? '' : 's'} selected</span>
-                ) : null}
-              </label>
+              <fieldset disabled={readingReceipts || submitting} className="min-w-0">
+                <legend className="text-sm font-semibold">Receipts</legend>
+                <p className="mb-3 text-sm text-slate-600">Add photos or PDFs up to 5 MB each.</p>
+                <div className="flex flex-wrap gap-2">
+                  <label className="brand-bar flex min-h-11 cursor-pointer items-center rounded-xl px-4 text-sm font-medium focus-within:ring-2 sm:hidden">
+                    Take photo
+                    <input type="file" className="sr-only" accept="image/*" capture="environment" onChange={handleReceiptChange}/>
+                  </label>
+                  <label className="workspace-card flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium focus-within:ring-2">
+                    Add files
+                    <input type="file" className="sr-only" multiple accept="image/*,application/pdf" onChange={handleReceiptChange}/>
+                  </label>
+                </div>
+                <p role="status" className="mt-2 text-sm text-slate-600">{readingReceipts ? 'Preparing receipts…' : receiptDataUrls.length ? `${receiptDataUrls.length} attached` : ''}</p>
+                {receiptDataUrls.map((url, index) => <div key={index} className="flex items-center gap-3 border-b py-2">
+                  {url.startsWith('data:image/') && <img alt="" src={url} className="h-14 w-14 rounded-lg object-cover"/>}
+                  <span className="flex-1 text-sm">{url.startsWith('data:application/pdf') ? 'PDF' : 'Receipt'} {index + 1}</span>
+                  <button type="button" className="text-sm font-medium text-rose-700"
+                    aria-label={`Remove receipt ${index + 1}`}
+                    onClick={() => setReceiptDataUrls(current => current.filter((_, i) => i !== index))}>Remove</button>
+                </div>)}
+              </fieldset>
 
               {error ? <p className="text-sm text-rose-600">{error}</p> : null}
               {success ? <p className="text-sm text-emerald-600">{success}</p> : null}
               <div className="pt-2">
-                <Button type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit Request'}</Button>
+                <Button type="submit" className="w-full sm:w-auto" disabled={submitting || readingReceipts}>{submitting ? 'Submitting…' : 'Submit Request'}</Button>
               </div>
             </form>
           </Card>
@@ -659,7 +674,7 @@ export default function RequestsPage() {
             <Card title="Queried requests" description="Requests needing updates before resubmission." className="space-y-4">
               {loadingData ? <p className="text-sm text-slate-500">Loading queried requests…</p> : null}
               
-                <Table>
+                <Table className="expense-list">
                   <TableHeader>
                     <tr>
                       <th className="px-4 py-3 text-left">Submitted</th>
@@ -673,16 +688,16 @@ export default function RequestsPage() {
                   <tbody>
                     {requests.map((request) => (
                       <TableRow key={request.id}>
-                        <TableCell className="text-sm text-slate-500">
+                        <TableCell data-label="Submitted" className="text-sm text-slate-500">
                           {new Date(request.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}
                         </TableCell>
-                        <TableCell className="text-sm text-slate-500">
+                        <TableCell data-label="Receipt Date" className="text-sm text-slate-500">
                           {request.dateOnReceipt ? new Date(`${request.dateOnReceipt.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }) : '-'}
                         </TableCell>
-                        <TableCell>{request.category}</TableCell>
-                        <TableCell className="font-semibold text-slate-900">{formatCurrency(request.amount)}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{request.queryComment || 'No note provided.'}</TableCell>
-                        <TableCell>
+                        <TableCell data-label="Category">{request.category}</TableCell>
+                        <TableCell data-label="Amount" className="font-semibold text-slate-900">{formatCurrency(request.amount)}</TableCell>
+                        <TableCell data-label="Query note" className="text-sm text-slate-600">{request.queryComment || 'No note provided.'}</TableCell>
+                        <TableCell data-label="Actions">
                           <Button type="button" variant="secondary" onClick={() => reissueFromRequest(request)}>
                             Reissue
                           </Button>

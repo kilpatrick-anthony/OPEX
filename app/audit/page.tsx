@@ -143,7 +143,7 @@ export default function AuditPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
 
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
@@ -259,7 +259,7 @@ export default function AuditPage() {
             <p className="py-6 text-sm text-slate-500">No audit entries match the current filters.</p>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="expense-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">Date &amp; Time</th>
@@ -276,29 +276,29 @@ export default function AuditPage() {
                 <tbody>
                   {filtered.map((e) => (
                     <TableRow key={e.id}>
-                      <TableCell className="whitespace-nowrap text-sm text-slate-500">
+                      <TableCell data-label="Date &amp; Time" className="whitespace-nowrap text-sm text-slate-500">
                         {format(new Date(e.createdAt), 'd MMM yyyy')}{' '}
                         <span className="text-slate-400">{format(new Date(e.createdAt), 'HH:mm')}</span>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actor">
                         <div className="font-medium text-slate-800">{e.actorName}</div>
                         <div className="text-xs capitalize text-slate-400">{e.actorRole.replace('_', ' ')}</div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Action">
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${ACTION_STYLES[e.action]}`}>
                           {e.action}
                         </span>
                       </TableCell>
-                      <TableCell className="text-sm text-slate-600">#{e.requestId}</TableCell>
-                      <TableCell className="text-sm text-slate-700">{e.storeName}</TableCell>
-                      <TableCell className="text-sm text-slate-700">{e.requesterName}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Request #" className="text-sm text-slate-600">#{e.requestId}</TableCell>
+                      <TableCell data-label="Store" className="text-sm text-slate-700">{e.storeName}</TableCell>
+                      <TableCell data-label="Requester" className="text-sm text-slate-700">{e.requesterName}</TableCell>
+                      <TableCell data-label="Category">
                         <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">{e.requestCategory}</span>
                       </TableCell>
-                      <TableCell className="text-right font-semibold text-slate-900">
+                      <TableCell data-label="Amount" className="text-right font-semibold text-slate-900">
                         {formatCurrency(e.requestAmount)}
                       </TableCell>
-                      <TableCell className="max-w-xs text-xs text-slate-500 italic">
+                      <TableCell data-label="Note" className="max-w-xs text-xs text-slate-500 italic">
                         {e.comment ?? '—'}
                       </TableCell>
                     </TableRow>

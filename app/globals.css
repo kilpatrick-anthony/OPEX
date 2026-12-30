@@ -149,3 +149,77 @@ a.workspace-card:hover { border-color: var(--company); }
   .brand-bar [role=menu] { position: fixed; top: 4rem; left: 1rem; }
   body :is(input,textarea,select):not([type=checkbox],[type=radio]) { font-size: 16px; }
 }
+
+.finance {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.finance h1 {
+  letter-spacing: -.025em;
+}
+.finance .shadow-card {
+  border-radius: 1.125rem;
+  box-shadow: 0 3px 12px rgba(15,23,42,.04);
+}
+.finance :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+.finance button.bg-sky-600:not([role=switch]) {
+  background: var(--brand-fill);
+}
+.finance button.rounded-md { border-radius: .75rem; }
+.finance :is(button, select):not([role=switch], .rdp-button) { min-height: 44px; }
+.expense-calendar .rdp-opex {
+  --rdp-cell-size: min(40px, calc((100vw - 44px) / 7));
+}
+@media (max-width: 1023px) {
+  .finance.container { padding-block: 1.25rem; }
+  .finance .shadow-card.p-6 { padding: .875rem; }
+  .finance h1 { font-size: 1.5rem; line-height: 1.25; }
+  .finance :has(> .expense-list) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .expense-list thead { display: none; }
+  .expense-list, .expense-list tbody { display: block; width: 100%; }
+  .expense-list tbody tr {
+    display: block;
+    margin-bottom: .75rem;
+    padding: .5rem .875rem;
+    background: white;
+    border-radius: 1rem;
+    border: 1px solid #dbe3eb;
+  }
+  .expense-list td {
+    display: block;
+    white-space: normal;
+    width: 100%;
+    max-width: none;
+    padding: .45rem 0;
+    text-align: right;
+  }
+  .expense-list td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+    gap: .25rem .5rem;
+    align-items: center;
+    justify-items: end;
+  }
+  .expense-list td[data-label]::before {
+    content: attr(data-label);
+    justify-self: start;
+    color: #475569;
+    text-align: left;
+    font-weight: 500;
+    font-style: normal;
+    font-size: .8125rem;
+  }
+  .expense-list td[data-label] > * { grid-column: 2; max-width: 100%; }
+  .expense-list td[data-label="Select"]:not(:has(input)) { display: none; }
+  .expense-list input[type=checkbox] { width: 1.5rem; height: 1.5rem; }
+  .expense-list td[data-label="Amount"] { font-weight: 700; font-size: 1rem; }
+  .expense-list tr:has(input:checked) { border-color: var(--company); }
+}

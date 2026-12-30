@@ -230,7 +230,7 @@ export default function ComparePage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
 
         {/* ── Header ──────────────────────────────────────────────────────── */}
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -433,7 +433,7 @@ export default function ComparePage() {
                   Δ Difference — {entities[0].name} vs {entities[1].name}
                 </p>
                 <Card className="overflow-hidden">
-                  <table className="min-w-full divide-y divide-slate-100">
+                  <table className="expense-list min-w-full divide-y divide-slate-100">
                     <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
                         <th className="px-4 py-3 text-left">Category</th>
@@ -451,12 +451,12 @@ export default function ComparePage() {
                           <tr key={cat} className="hover:bg-slate-50">
                             <td className="px-4 py-3 font-medium text-slate-800">{cat}</td>
                             {vals.map((v, i) => (
-                              <td key={i} className="px-4 py-3 text-right font-semibold">{formatCurrency(v)}</td>
+                              <td data-label={entities[i].name} key={i} className="px-4 py-3 text-right font-semibold">{formatCurrency(v)}</td>
                             ))}
-                            <td className={`px-4 py-3 text-right font-semibold ${delta > 0 ? 'text-rose-600' : delta < 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                            <td data-label="Difference" className={`px-4 py-3 text-right font-semibold ${delta > 0 ? 'text-rose-600' : delta < 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
                               {delta !== 0 ? `${delta > 0 ? '+' : ''}${formatCurrency(delta)}` : '—'}
                             </td>
-                            <td className={`px-4 py-3 text-right text-xs font-medium ${delta > 0 ? 'text-rose-500' : delta < 0 ? 'text-emerald-500' : 'text-slate-400'}`}>
+                            <td data-label="Change %" className={`px-4 py-3 text-right text-xs font-medium ${delta > 0 ? 'text-rose-500' : delta < 0 ? 'text-emerald-500' : 'text-slate-400'}`}>
                               {deltaPct !== null ? `${delta > 0 ? '+' : ''}${deltaPct.toFixed(0)}%` : '—'}
                             </td>
                           </tr>
@@ -465,11 +465,11 @@ export default function ComparePage() {
                       {/* totals row */}
                       <tr className="bg-slate-50 font-semibold">
                         <td className="px-4 py-3">Total</td>
-                        {entities.map((e) => <td key={e.key} className="px-4 py-3 text-right">{formatCurrency(e.totalSpent)}</td>)}
-                        <td className={`px-4 py-3 text-right ${entities[0].totalSpent - (entities[1]?.totalSpent ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {entities.map((e) => <td data-label={e.name} key={e.key} className="px-4 py-3 text-right">{formatCurrency(e.totalSpent)}</td>)}
+                        <td data-label="Difference" className={`px-4 py-3 text-right ${entities[0].totalSpent - (entities[1]?.totalSpent ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                           {formatCurrency(Math.abs(entities[0].totalSpent - (entities[1]?.totalSpent ?? 0)))}
                         </td>
-                        <td className="px-4 py-3 text-right text-xs text-slate-400">
+                        <td data-label="Change %" className="px-4 py-3 text-right text-xs text-slate-400">
                           {entities[1] && entities[1].totalSpent > 0
                             ? `${(((entities[0].totalSpent - entities[1].totalSpent) / entities[1].totalSpent) * 100).toFixed(0)}%`
                             : '—'}

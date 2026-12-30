@@ -287,7 +287,7 @@ export default function ApprovalPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm uppercase tracking-widest text-sky-600">Director approvals</p>
@@ -338,7 +338,7 @@ export default function ApprovalPage() {
                     {selected.size} request{selected.size !== 1 ? 's' : ''} selected ·{' '}
                     <span className="font-semibold">{formatCurrency(selectedTotal)}</span>
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {bulkConfirm === null ? (
                       <>
                         <button type="button" onClick={() => setBulkConfirm('approved')} className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Approve all</button>
@@ -362,7 +362,12 @@ export default function ApprovalPage() {
                 </div>
               )}
 
-              <Table>
+              <label className="mb-3 flex min-h-11 items-center gap-3 text-sm font-medium lg:hidden">
+                <input type="checkbox" checked={allViewSelected} onChange={toggleAll}
+                  disabled={!actionableInView.length} className="h-5 w-5"/>
+                Select all actionable requests
+              </label>
+              <Table className="expense-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left w-10">
@@ -395,10 +400,11 @@ export default function ApprovalPage() {
                       const isActionable = request.status === 'pending' || request.status === 'queried';
                       return (
                         <TableRow key={request.id}>
-                          <TableCell className={`w-10${selected.has(request.id) ? ' bg-sky-50' : ''}`}>
+                          <TableCell data-label="Select" className={`w-10${selected.has(request.id) ? ' bg-sky-50' : ''}`}>
                             {isActionable ? (
                               <input
                                 type="checkbox"
+                                aria-label={`Select request ${request.id} for ${request.requesterName}`}
                                 checked={selected.has(request.id)}
                                 onChange={() => toggleOne(request.id)}
                                 className="h-4 w-4 rounded border-slate-300 text-sky-600 accent-sky-600"
@@ -407,31 +413,31 @@ export default function ApprovalPage() {
                               <span className="block w-4" />
                             )}
                           </TableCell>
-                          <TableCell><div className="font-medium text-slate-800">{request.storeName}</div></TableCell>
-                          <TableCell>
+                          <TableCell data-label="Store"><div className="font-medium text-slate-800">{request.storeName}</div></TableCell>
+                          <TableCell data-label="Requester">
                             <div>{request.requesterName}</div>
                             {request.submitterName ? (
                               <div className="text-xs text-slate-500">{request.submitterName} · {request.submitterJobRole}</div>
                             ) : null}
                           </TableCell>
-                          <TableCell className="font-semibold text-slate-900">{formatCurrency(request.amount)}</TableCell>
-                          <TableCell>
+                          <TableCell data-label="Amount" className="font-semibold text-slate-900">{formatCurrency(request.amount)}</TableCell>
+                          <TableCell data-label="Category">
                             <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">{request.category}</span>
                           </TableCell>
-                          <TableCell className="text-sm text-slate-500">{new Date(request.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}</TableCell>
-                          <TableCell className="text-sm text-slate-500">{request.dateOnReceipt ? new Date(`${request.dateOnReceipt.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }) : '-'}</TableCell>
-                          <TableCell>
+                          <TableCell data-label="Submitted" className="text-sm text-slate-500">{new Date(request.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}</TableCell>
+                          <TableCell data-label="Receipt Date" className="text-sm text-slate-500">{request.dateOnReceipt ? new Date(`${request.dateOnReceipt.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }) : '-'}</TableCell>
+                          <TableCell data-label="Status">
                             <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${STATUS_STYLES[request.status]}`}>{request.status}</span>
                           </TableCell>
-                          <TableCell className="py-3">
+                          <TableCell data-label="Actions" className="py-3">
                             {isActionable ? (
                               <div className="flex flex-col gap-1.5">
-                                <button type="button" onClick={() => openRequest(request)} className="w-24 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100">View</button>
+                                <button type="button" onClick={() => openRequest(request)} className="w-24 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100">Review</button>
                               </div>
                             ) : (
                               <div className="flex flex-col gap-1.5">
                                 <span className="text-xs text-slate-400 capitalize">— {request.status}</span>
-                                <button type="button" onClick={() => openRequest(request)} className="w-24 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100">View</button>
+                                <button type="button" onClick={() => openRequest(request)} className="w-24 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100">Review</button>
                               </div>
                             )}
                           </TableCell>

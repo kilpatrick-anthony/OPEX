@@ -1,14 +1,15 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
+
 import { useEffect, useMemo, useState } from 'react';
-import { format, startOfWeek, startOfMonth, subMonths, startOfQuarter, startOfYear, endOfMonth } from 'date-fns';
+import { format, startOfWeek, startOfMonth, subMonths, startOfQuarter, startOfYear, endOfDay, endOfMonth } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Table, TableHeader, TableRow, TableCell } from '@/components/ui/table';
 import { Navbar } from '@/components/Navbar';
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker';
 import { formatCurrency, getApiErrorMessage, readJsonSafely } from '@/lib/utils';
-import { useCurrentUser } from '@/lib/userContext';
 
 const PERIOD_OPTIONS = [
   { label: 'Week', value: 'week' },
@@ -59,17 +60,27 @@ function getPeriodRange(period: Period): { from: Date; to: Date } {
   }
 }
 
-function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date) {
+function receiptDate(row: RequestRow) {
+  const date = new Date(row.dateOnReceipt?.slice(0, 10) + 'T00:00:00');
+  return Number.isNaN(date.getTime()) ? '—' : format(date, 'd MMM yyyy');
+}
+
+function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date, title: string, warning: string) {
   const w = window.open('', '_blank', 'width=900,height=700');
   if (!w) return;
   const dateLabel = `${format(dateFrom, 'd MMM yyyy')} – ${format(dateTo, 'd MMM yyyy')}`;
   const fmt = (v: number) => new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(v);
+  function escapeText(value: string) {
+    const node = document.createElement('span');
+    node.textContent = value;
+    return node.innerHTML;
+  }
   const rows = groups.map((g) => `
     <div style="page-break-inside:avoid;margin-bottom:32px">
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #0ea5e9;padding-bottom:8px;margin-bottom:12px">
         <div>
           <span style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b">${g.type === 'store' ? 'Store' : 'Field Team'}</span>
-          <h2 style="margin:2px 0 0;font-size:18px;color:#0f172a">${g.name}</h2>
+          <h2 style="margin:2px 0 0;font-size:18px;color:#0f172a">${escapeText(g.name)}</h2>
         </div>
         <div style="text-align:right">
           <span style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b">Total for Reimbursement</span>
@@ -79,7 +90,8 @@ function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date
       ${g.reimbursable.length === 0 ? '<p style="color:#94a3b8;font-size:13px">No reimbursable expenses in this period.</p>' : `
       <table style="width:100%;border-collapse:collapse;font-size:13px">
         <thead><tr style="background:#f8fafc">
-          <th style="padding:8px;text-align:left;border-bottom:1px solid #e2e8f0">Date</th>
+          <th style="padding:8px;text-align:left;border-bottom:1px solid #e2e8f0">Submitted</th>
+          <th style="padding:8px;text-align:left">Receipt date</th>
           <th style="padding:8px;text-align:left;border-bottom:1px solid #e2e8f0">Category</th>
           <th style="padding:8px;text-align:left;border-bottom:1px solid #e2e8f0">Description</th>
           <th style="padding:8px;text-align:right;border-bottom:1px solid #e2e8f0">Amount</th>
@@ -87,12 +99,13 @@ function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date
         <tbody>
           ${g.reimbursable.map((r, i) => `<tr style="background:${i%2===0?'#fff':'#f8fafc'}">
             <td style="padding:8px;border-bottom:1px solid #f1f5f9;white-space:nowrap">${format(new Date(r.createdAt),'d MMM yyyy')}</td>
-            <td style="padding:8px;border-bottom:1px solid #f1f5f9">${r.category}</td>
-            <td style="padding:8px;border-bottom:1px solid #f1f5f9;color:#475569">${r.description}</td>
+            <td style="padding:8px">${receiptDate(r)}</td>
+            <td style="padding:8px;border-bottom:1px solid #f1f5f9">${escapeText(r.category)}</td>
+            <td style="padding:8px;border-bottom:1px solid #f1f5f9;color:#475569">${escapeText(r.description)}</td>
             <td style="padding:8px;border-bottom:1px solid #f1f5f9;text-align:right;font-weight:600">${fmt(r.amount)}</td>
           </tr>`).join('')}
           <tr style="background:#f0fdf4;font-weight:700">
-            <td colspan="3" style="padding:8px;border-top:2px solid #10b981">Total for Reimbursement</td>
+            <td colspan="4" style="padding:8px;border-top:2px solid #10b981">Total for Reimbursement</td>
             <td style="padding:8px;border-top:2px solid #10b981;text-align:right;color:#10b981">${fmt(g.total)}</td>
           </tr>
         </tbody>
@@ -103,18 +116,19 @@ function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date
         <tbody>
           ${g.excluded.map((r) => `<tr>
             <td style="padding:5px 8px;color:#94a3b8;white-space:nowrap">${format(new Date(r.createdAt),'d MMM yyyy')}</td>
-            <td style="padding:5px 8px;color:#94a3b8">${r.category}</td>
-            <td style="padding:5px 8px;color:#94a3b8">${r.description}</td>
+            <td style="padding:8px">${receiptDate(r)}</td>
+            <td style="padding:5px 8px;color:#94a3b8">${escapeText(r.category)}</td>
+            <td style="padding:5px 8px;color:#94a3b8">${escapeText(r.description)}</td>
             <td style="padding:5px 8px;color:#94a3b8;text-align:right;text-decoration:line-through">${fmt(r.amount)}</td>
           </tr>`).join('')}
         </tbody>
       </table>` : ''}
     </div>`).join('');
-  w.document.write(`<!DOCTYPE html><html><head><title>OPEX Report — ${dateLabel}</title>
+  w.document.write(`<!DOCTYPE html><html><head><title>Expenses — ${dateLabel}</title>
     <style>*{box-sizing:border-box}body{font-family:system-ui,sans-serif;color:#0f172a;padding:40px;max-width:860px;margin:0 auto}h1{font-size:22px;margin:0}@media print{body{padding:20px}}</style>
     </head><body>
     <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:32px;border-bottom:1px solid #e2e8f0;padding-bottom:20px">
-      <div><p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#64748b">OPEX Payroll Report</p>
+      <div><p style="margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#64748b" id="report-heading"></p>
       <h1>Approved Expenses</h1>
       <p style="margin:4px 0 0;font-size:13px;color:#64748b">${dateLabel}</p></div>
       <p style="margin:0;font-size:11px;color:#94a3b8">Printed ${format(new Date(),'d MMM yyyy, HH:mm')}</p>
@@ -122,7 +136,15 @@ function printPayrollReport(groups: PayrollGroup[], dateFrom: Date, dateTo: Date
     ${rows}
     </body></html>`);
   w.document.close();
+  const heading = w.document.getElementById('report-heading');
+  if (heading) heading.textContent = title;
   w.focus();
+  if (warning) {
+    const alert = w.document.createElement('p');
+    alert.textContent = warning;
+    alert.style.color = '#9a3412';
+    w.document.body.prepend(alert);
+  }
   w.print();
 }
 
@@ -138,9 +160,9 @@ type PayrollGroup = {
 };
 
 export default function ReportsPage() {
-  const { user: currentUser } = useCurrentUser();
-  const isFieldTeam = currentUser?.role === 'field_team';
-
+  const company = useCompany();
+  const [filter, setFilter] = useState('');
+  const matches = (entry: StoreRow | UserRow) => entry.name.toLowerCase().includes(filter.trim().toLowerCase());
   const [period, setPeriod] = useState<Period>('month');
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedEntityKeys, setSelectedEntityKeys] = useState<string[]>([]);
@@ -192,7 +214,7 @@ export default function ReportsPage() {
   // ── Effective date range ───────────────────────────────────────────────
 
   const { from: effectiveFrom, to: effectiveTo } = useMemo(() => {
-    if (dateRange?.from) return { from: dateRange.from, to: dateRange.to ?? new Date() };
+    if (dateRange?.from) return { from: dateRange.from, to: dateRange.to ? endOfDay(dateRange.to) : new Date() };
     return getPeriodRange(period);
   }, [period, dateRange]);
 
@@ -236,7 +258,7 @@ export default function ReportsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50"><Navbar />
-        <main className="container py-10 text-sm text-slate-500">Loading report data...</main>
+        <main className="finance container py-10 text-sm text-slate-500">Loading report data...</main>
       </div>
     );
   }
@@ -244,7 +266,7 @@ export default function ReportsPage() {
   if (error) {
     return (
       <div className="min-h-screen bg-slate-50"><Navbar />
-        <main className="container py-10">
+        <main className="finance container py-10">
           <p className="text-sm text-rose-600">{error || 'Failed to load reports.'}</p>
           <Button className="mt-4" onClick={loadData}>Retry</Button>
         </main>
@@ -252,41 +274,32 @@ export default function ReportsPage() {
     );
   }
 
+  const seen = new Set<number>();
+  const duplicateIds = new Set<number>();
+  for (const group of payrollGroups) {
+    for (const row of group.reimbursable) {
+      if (seen.has(row.id)) duplicateIds.add(row.id);
+      seen.add(row.id);
+    }
+  }
+  const warning = duplicateIds.size
+    ? 'Reimbursement counted twice. Check request ' + Array.from(duplicateIds, id => '#' + id).join(', ') + ' and remove overlapping selections.'
+    : '';
   const hasPayroll = payrollGroups.length > 0;
   const payrollDateLabel = `${format(effectiveFrom, 'd MMM yyyy')} – ${format(effectiveTo, 'd MMM yyyy')}`;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
 
-        {/* ── Header ────────────────────────────────────────────────────── */}
-        {!isFieldTeam && <div>
-          <div>
-            <p className="text-sm uppercase tracking-widest text-sky-600">OPEX Payroll</p>
-            <h1 className="mt-1 text-3xl font-semibold text-slate-900">Approved Expense Report</h1>
-            <p className="mt-1 text-sm text-slate-500">Choose the period and locations for payroll processing.</p>
-          </div>
-        </div>}
-
-        {/* ── Payroll Report Builder ─────────────────────────────────────── */}
-        <div className="mt-12">
-          {/* Section header */}
-          <div className="mb-6 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-500 px-8 py-6 text-white shadow-md">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-sky-200">Step-by-step</p>
-              <h2 className="mt-1 text-2xl font-bold">Payroll Report Builder</h2>
-              <p className="mt-2 max-w-xl text-sm text-sky-100">
-                Use this section to build the approved-expense summary used for payroll reimbursements.
-                Follow the steps below carefully — <strong className="text-white">select stores and team members separately</strong>.
-              </p>
-            </div>
-          </div>
-
-          <Card className="divide-y divide-slate-100 overflow-hidden">
-
+        <p className="text-sm font-medium text-slate-600">{company.opex}</p>
+        <h1 className="mt-1 text-3xl font-semibold">Approved expenses</h1>
+        <p className="mt-2 text-sm text-slate-600">Choose a pay period and recipients to review reimbursements.</p>
+        <div className="mt-6">
+          <Card>
             {/* Step 1 — Date range */}
-            <div className="px-8 py-6">
+            <div className="border-b pb-5 last:border-0">
               <div className="mb-4 flex items-center gap-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white shrink-0">1</span>
                 <div>
@@ -305,13 +318,13 @@ export default function ReportsPage() {
                 <DateRangePicker range={dateRange} onChange={setDateRange} />
               </div>
               <p className="mt-3 text-sm font-medium text-sky-700">
-                📅 Selected period: <span className="font-semibold">{payrollDateLabel}</span>
+                Selected period · <span className="font-semibold">{payrollDateLabel}</span>
               </p>
             </div>
 
             {/* Step 2 — Select entities */}
             {(stores.length > 0 || fieldUsers.length > 0) && (
-              <div className="px-8 py-6">
+              <div className="border-b pb-5 last:border-0">
                 <div className="mb-4 flex items-center gap-3">
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white shrink-0">2</span>
                   <div>
@@ -322,16 +335,25 @@ export default function ReportsPage() {
                   </div>
                 </div>
 
-                {stores.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                  <input type="search" aria-label="Filter stores and people" placeholder="Find a store or person"
+                    className="min-h-11 w-full rounded-xl border px-3 sm:w-72"
+                    value={filter} onChange={event => setFilter(event.target.value)}/>
+                  <span className="text-sm text-slate-600">{selectedEntityKeys.length} selected</span>
+                  {selectedEntityKeys.length > 0 && <button type="button" className="text-sm underline"
+                    onClick={() => setSelectedEntityKeys([])}>Clear selection</button>}
+                </div>
+                {!stores.some(matches) && !fieldUsers.some(matches) && <p role="status">No matches found.</p>}
+                {stores.some(matches) && (
                   <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">🏪 Stores / Locations</p>
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Stores</p>
                     <div className="flex flex-wrap gap-2">
-                      {stores.map((s) => {
+                      {stores.filter(matches).map((s) => {
                         const key = `store:${s.id}`;
                         const active = selectedEntityKeys.includes(key);
                         const idx    = selectedEntityKeys.indexOf(key);
                         return (
-                          <button key={key} type="button" onClick={() => toggleEntity(key)}
+                          <button key={key} aria-pressed={active} type="button" onClick={() => toggleEntity(key)}
                             className={`rounded-full border px-4 py-2 text-sm font-medium transition-all ${active ? 'border-transparent text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`}
                             style={active ? { background: ENTITY_PALETTE[idx % ENTITY_PALETTE.length] } : {}}>
                             {active ? '✓ ' : ''}{s.name}
@@ -341,17 +363,17 @@ export default function ReportsPage() {
                     </div>
                   </div>
                 )}
-                {fieldUsers.length > 0 && (
+                {fieldUsers.some(matches) && (
                   <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">👤 Field Team Members</p>
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Field team</p>
                     <p className="mb-3 text-xs text-slate-400">Select individual team members to see their personal expenses. Do not select a store AND the same person — this will double-count their expenses.</p>
                     <div className="flex flex-wrap gap-2">
-                      {fieldUsers.map((u) => {
+                      {fieldUsers.filter(matches).map((u) => {
                         const key = `employee:${u.id}`;
                         const active = selectedEntityKeys.includes(key);
                         const idx    = selectedEntityKeys.indexOf(key);
                         return (
-                          <button key={key} type="button" onClick={() => toggleEntity(key)}
+                          <button key={key} aria-pressed={active} type="button" onClick={() => toggleEntity(key)}
                             className={`rounded-full border px-4 py-2 text-sm font-medium transition-all ${active ? 'border-transparent text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'}`}
                             style={active ? { background: ENTITY_PALETTE[idx % ENTITY_PALETTE.length] } : {}}>
                             {active ? '✓ ' : ''}{u.name}
@@ -365,7 +387,7 @@ export default function ReportsPage() {
             )}
 
             {/* Step 3 — Preview */}
-            <div className="px-8 py-6">
+            <div className="border-b pb-5 last:border-0">
               <div className="mb-4 flex items-center gap-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-600 text-xs font-bold text-white shrink-0">3</span>
                 <div>
@@ -383,7 +405,9 @@ export default function ReportsPage() {
 
             {hasPayroll && (
               <div className="space-y-4">
-                {/* Summary totals bar */}
+                {warning && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm font-medium text-amber-950">
+                  {warning}
+                </p>}
                 <div className="flex flex-wrap gap-3 rounded-xl bg-emerald-50 border border-emerald-100 px-5 py-4">
                   <div className="mr-auto">
                     <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Total for reimbursement</p>
@@ -397,7 +421,7 @@ export default function ReportsPage() {
 
                 {payrollGroups.map((g) => (
               <div key={g.key} className="rounded-2xl border border-slate-100 overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-4" style={{ borderLeft: `4px solid ${g.color}` }}>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4" style={{ borderLeft: `4px solid ${g.color}` }}>
                   <div>
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-2">
                       {g.type === 'store' ? 'Store' : 'Field Team'}
@@ -413,7 +437,7 @@ export default function ReportsPage() {
                   <p className="px-5 py-4 text-sm text-slate-400">No approved expenses in this period.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <Table>
+                    <Table className="expense-list">
                       <TableHeader>
                         <tr>
                           <th className="px-4 py-3 text-left">Submitted</th>
@@ -426,30 +450,32 @@ export default function ReportsPage() {
                       <tbody>
                         {g.reimbursable.map((r) => (
                           <TableRow key={r.id}>
-                            <TableCell className="text-sm text-slate-500 whitespace-nowrap">
+                            <TableCell data-label="Submitted" className="text-sm text-slate-500 whitespace-nowrap">
                               {format(new Date(r.createdAt), 'd MMM yyyy')}
                             </TableCell>
-                            <TableCell>
+                            <TableCell data-label="Receipt Date">{receiptDate(r)}</TableCell>
+                            <TableCell data-label="Category">
                               <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">{r.category}</span>
                             </TableCell>
-                            <TableCell className="max-w-xs text-sm text-slate-600">{r.description}</TableCell>
-                            <TableCell className="text-right font-semibold text-slate-900">{formatCurrency(r.amount)}</TableCell>
+                            <TableCell data-label="Description" className="max-w-xs text-sm text-slate-600">{r.description}</TableCell>
+                            <TableCell data-label="Amount" className="text-right font-semibold text-slate-900">{formatCurrency(r.amount)}</TableCell>
                           </TableRow>
                         ))}
                         {g.excluded.map((r) => (
-                          <TableRow key={r.id} className="opacity-40">
-                            <TableCell className="text-sm text-slate-400 whitespace-nowrap line-through">
+                          <TableRow key={r.id} className="opacity-80">
+                            <TableCell data-label="Submitted" className="text-sm text-slate-400 whitespace-nowrap line-through">
                               {format(new Date(r.createdAt), 'd MMM yyyy')}
                             </TableCell>
-                            <TableCell>
+                            <TableCell data-label="Receipt Date">{receiptDate(r)}</TableCell>
+                            <TableCell data-label="Category">
                               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-400 line-through">{r.category}</span>
                             </TableCell>
-                            <TableCell className="max-w-xs text-sm text-slate-400 line-through">{r.description}</TableCell>
-                            <TableCell className="text-right text-sm text-slate-400 line-through">{formatCurrency(r.amount)}</TableCell>
+                            <TableCell data-label="Description" className="max-w-xs text-sm text-slate-400 line-through">{r.description}</TableCell>
+                            <TableCell data-label="Amount" className="text-right text-sm text-slate-400 line-through">{formatCurrency(r.amount)}</TableCell>
                           </TableRow>
                         ))}
                         <TableRow>
-                          <TableCell colSpan={3} className="font-semibold text-slate-700">
+                          <TableCell colSpan={4} className="font-semibold text-slate-700">
                             Total for reimbursement
                             {g.excluded.length > 0 && <span className="ml-2 text-xs font-normal text-slate-400">({g.excluded.length} item{g.excluded.length > 1 ? 's' : ''} excluded)</span>}
                           </TableCell>
@@ -467,7 +493,7 @@ export default function ReportsPage() {
               <div className="mt-6 flex justify-end border-t border-slate-100 pt-6">
                 <Button
                   type="button"
-                  onClick={() => printPayrollReport(payrollGroups, effectiveFrom, effectiveTo)}
+                  onClick={() => printPayrollReport(payrollGroups, effectiveFrom, effectiveTo, company.name + ' · ' + company.opex, warning)}
                   className="gap-2 bg-sky-600 text-white hover:bg-sky-700"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
