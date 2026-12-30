@@ -1,3 +1,4 @@
+import { personalNotices } from '@/lib/hrAnnouncements';
 import { inbox } from '@/lib/hrInbox';
 import Link from 'next/link';
 import { HrNavigation } from '@/components/HrNavigation';
@@ -16,12 +17,15 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
   const locale = getHrLocale();
   const t = getHrText(locale);
   const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
-  const [{company}, personal, workforce, queue] = await Promise.all([
+  const [{company}, personal, workforce, queue, notices] = await Promise.all([
     getCompany(),
     getMyHrOverview(),
     actor.isDirector || actor.stores.length ? getWorkforceOverview(actor) : null,
     inbox(actor),
+    personalNotices(actor, true),
   ]);
+  const unread = queue.updates.length + notices.length;
+  const required = notices.filter(n => n.required).length;
   return <div className="min-h-screen bg-slate-50 text-slate-950">
     <HrNavigation />
     <main lang={locale} className="hr-overview mx-auto max-w-7xl px-4 py-6 sm:px-7 lg:py-9">
@@ -32,10 +36,10 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
           <Link className="brand-bar rounded-xl px-4 py-3 text-sm font-semibold" href="/staff/my-week">{t('My Week')} →</Link>
         </div>
       </div>
-      {(queue.reviews > 0 || queue.updates.length > 0) && (
+      {(queue.reviews > 0 || unread > 0) && (
         <Link href="/hr/inbox" className="workspace-card mb-5 flex flex-wrap items-center justify-between gap-2 p-4 font-semibold">
           <span>Inbox →</span>
-          <span>{queue.reviews > 0 && `${queue.reviews} awaiting review · `}{queue.updates.length} unread updates</span>
+          <span>{queue.reviews > 0 && `${queue.reviews} awaiting review · `}{unread} unread updates{required > 0 && ` · ${required} to acknowledge`}</span>
         </Link>
       )}
       {workforce && <WorkforceSummaryCards workforce={workforce} director={actor.isDirector} />}

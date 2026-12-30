@@ -12,6 +12,13 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
     ] },
   ],
+  announcements: [
+    { title: 'Read or publish a notice', steps: [
+      'Open an announcement from Inbox. Tick the confirmation box on required notices and choose Confirm reading.',
+      'Store leads can publish to their home-store teams. Directors and super admins can also select all staff. Leave the time blank to publish now or enter a future Dublin time.',
+      'Manage announcements shows recipients and response times. To correct a notice, withdraw it and publish a new one.',
+    ] },
+  ],
   inbox: [
     { title: 'Review updates and ask payroll', steps: [
       'Open a payroll update to view the record. Mark it as read to clear it from your inbox.',

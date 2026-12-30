@@ -1,3 +1,4 @@
+import { personalNotices } from '@/lib/hrAnnouncements';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -101,7 +102,11 @@ export default async function Inbox({
       </StaffInputShell>
     );
   }
-  const { runs, roster, threads, updates, reviews } = await inbox(actor);
+  const [{ runs, roster, threads, updates, reviews }, notices] = await Promise.all([
+    inbox(actor),
+    personalNotices(actor, true),
+  ]);
+  const unread = updates.length + notices.length;
   const management = actor.isDirector || actor.stores.length > 0;
   const link = (t: (typeof threads)[number]) => (
     <Link className="hr-link py-2" key={t.id} href={base + '?id=' + t.id}>
@@ -112,12 +117,21 @@ export default async function Inbox({
     <StaffInputShell
       title="Inbox"
       description={
-        management
-          ? reviews + ' awaiting review · ' + updates.length + ' unread updates'
-          : updates.length + ' unread updates'
+        management ? reviews + ' awaiting review · ' + unread + ' unread updates' : unread + ' unread updates'
       }
     >
       {message}
+      {notices.length > 0 && (
+        <section className="hr-panel grid gap-3">
+          <h2 className="text-xl font-semibold">Staff announcements</h2>
+          {notices.map((n) => (
+            <Link className="hr-link py-2 break-words" key={n.id} href={'/hr/announcements#notice-' + n.id}>
+              {n.required ? 'Acknowledgement required · ' : ''}
+              {n.title} →
+            </Link>
+          ))}
+        </section>
+      )}
       {management && (
         <section className="hr-panel grid gap-3">
           <h2 className="text-xl font-semibold">Awaiting review</h2>
