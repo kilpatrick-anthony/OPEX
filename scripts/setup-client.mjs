@@ -1,3 +1,4 @@
+import { verifyClient } from './verify-client.mjs';
 import { readFile } from 'node:fs/promises';
 import { neon } from '@neondatabase/serverless';
 import bcrypt from 'bcryptjs';
@@ -45,7 +46,13 @@ async function main() {
         VALUES (${name},${email},${password},'super_admin','opex,oaker,hr,recruitment')`,
     sql`INSERT INTO stores(name) SELECT unnest(${stores}::text[])`,
   ]);
-  console.log(`Created ${stores.length} locations and one administrator for ${identity.origin}. Remove FIRST_ADMIN_PASSWORD from your environment.`);
+  const issues = await verifyClient({...kit, modules}, process.env, neon).catch(() => ['Could not read the initial database.']);
+  if (issues.length) {
+    console.error('Database created. Clear FIRST_ADMIN_PASSWORD and check configuration before sign-in. Do not rerun setup.', ...issues);
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`Created and verified ${stores.length} locations and one administrator for ${identity.origin}. Remove FIRST_ADMIN_PASSWORD from your environment.`);
 }
 main().catch(error => {
   if (error.message.includes('client_database_occupied')) console.error('Setup refused. Use an empty database with the public schema.');
@@ -53,3 +60,4 @@ main().catch(error => {
   else console.error('Setup failed. Check the setup file and database connection, then verify the database state.');
   process.exitCode = 1;
 });
+

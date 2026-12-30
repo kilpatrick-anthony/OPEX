@@ -1,3 +1,4 @@
+import { trialDate } from './clientAccess';
 import 'server-only';
 import { dedicated, workspaceSql } from './workspaceDb';
 import { scope } from '@/lib/companyServer';
@@ -23,7 +24,10 @@ async function directory() {
       sql`ALTER TABLE portal_client_profiles
         ADD COLUMN IF NOT EXISTS stage text NOT NULL DEFAULT 'Onboarding',
         ADD COLUMN IF NOT EXISTS package_modules text[],
-        ADD COLUMN IF NOT EXISTS review_on date`,
+        ADD COLUMN IF NOT EXISTS review_on date,
+        ADD COLUMN IF NOT EXISTS trial_end date,
+        ADD COLUMN IF NOT EXISTS access_digest text`,
+      sql`CREATE UNIQUE INDEX IF NOT EXISTS portal_client_access ON portal_client_profiles(scope,access_digest) WHERE access_digest IS NOT NULL`,
       sql`CREATE UNIQUE INDEX IF NOT EXISTS portal_client_domain ON portal_client_profiles(scope,owner_id,origin)
  WHERE origin<>'' AND NOT archived`,
     ])
@@ -38,7 +42,7 @@ async function directory() {
 export async function profiles() {
   const { sql, owner } = await directory();
   const rows =
-    await sql`SELECT id,settings,origin,revision,archived,stage,package_modules,to_char(review_on,'YYYY-MM-DD') AS review FROM portal_client_profiles
+    await sql`SELECT id,settings,origin,revision,archived,stage,package_modules,access_digest IS NOT NULL AS linked,to_char(trial_end,'YYYY-MM-DD') AS ends,to_char(review_on,'YYYY-MM-DD') AS review FROM portal_client_profiles
  WHERE scope=${scope} AND owner_id=${owner} ORDER BY archived,lower(settings->>'name'),id`;
   return rows.map((row) => ({
     id: String(row.id),
@@ -47,6 +51,8 @@ export async function profiles() {
     revision: Number(row.revision),
     stage: row.stage as Stage,
     modules: parseModules(row.package_modules),
+    linked: Boolean(row.linked),
+    ends: String(row.ends ?? ''),
     review: String(row.review ?? ''),
     archived: Boolean(row.archived),
   }));
@@ -66,8 +72,18 @@ export async function changeProfile(data: FormData) {
   )
     return 'invalid';
   try {
+    if (action === 'link') {
+      const digest = field('digest');
+      if (!/^[a-f0-9]{64}$/.test(digest) || field('confirm') !== 'yes') return 'invalidLink';
+      const rows = await sql`UPDATE portal_client_profiles SET access_digest=${digest},revision=revision+1
+        WHERE scope=${scope} AND owner_id=${owner} AND id=${id} AND revision=${revision}
+        AND origin<>'' AND NOT archived RETURNING id`;
+      return rows.length ? 'linked' : 'stale';
+    }
     if (action === 'subscription') {
       const stage = field('stage');
+      const ends = stage === 'Trial' ? field('ends') : '';
+      if (stage === 'Trial' && !trialDate(ends)) return 'invalidTrial';
       const modules = parseModules(data.getAll('module'));
       const review = field('review');
       if (
@@ -81,7 +97,7 @@ export async function changeProfile(data: FormData) {
       )
         return 'invalidPlan';
       const rows =
-        await sql`UPDATE portal_client_profiles SET stage=${stage},package_modules=${modules}::text[],
+        await sql`UPDATE portal_client_profiles SET stage=${stage},trial_end=${ends || null}::date,package_modules=${modules}::text[],
         review_on=${review || null}::date, revision=revision+1
         WHERE scope=${scope} AND owner_id=${owner} AND id=${id} AND revision=${revision} AND NOT archived RETURNING id`;
       return rows.length ? 'saved' : 'stale';

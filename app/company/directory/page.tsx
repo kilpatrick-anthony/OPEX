@@ -1,3 +1,5 @@
+import { AccessLink } from './AccessLink';
+import { subscriptionAllows } from '@/lib/clientAccess';
 import { CheckPortal } from '../PortalCheck';
 import { SetupKit } from './SetupKit';
 import { ModulePicker } from '../ModulePicker';
@@ -13,6 +15,9 @@ import { BrandEditor } from '../BrandEditor';
 
 const home = '/company/directory';
 const messages = new Map([
+  ['linked', 'Key registered. Deploy the client settings and test sign-in.'],
+  ['invalidLink', 'Prepare a fresh key and confirm you saved it.'],
+  ['invalidTrial', 'Choose a valid trial end date.'],
   ['invalidPlan', 'Choose a status, at least one workspace and a valid review date or leave the date blank.'],
   ['saved', 'Directory updated.'],
   ['invalid', 'Check the branding and use an HTTPS portal address without a path.'],
@@ -62,7 +67,8 @@ export default async function Directory({
       </h1>
       <p className="mb-5 text-slate-600">
         Only you can see your client list. Each business needs its own portal and database. Saving a package
-        updates future setup files. Status and package changes here do not affect live access or billing.
+        updates future setup files. Connected portals check account status on each request. Package changes
+        apply to new setups. No payments are taken.
       </p>
       {message && (
         <p role="status" className="mb-4">
@@ -137,6 +143,18 @@ export default async function Directory({
               <p className="text-sm text-slate-600">{p.origin || 'Portal address pending'}</p>
               <div className="flex flex-wrap items-center gap-2 mt-3 text-sm">
                 <strong className="rounded-full bg-slate-100 px-3 py-1">{p.stage}</strong>
+                {p.stage === 'Trial' && (
+                  <span>
+                    {p.ends
+                      ? (p.ends < today ? 'Expired ' : 'Through ') + p.ends.split('-').reverse().join('/')
+                      : 'End date needed'}
+                  </span>
+                )}
+                {p.linked && (
+                  <span className="font-semibold">
+                    {!p.archived && subscriptionAllows(p.stage, p.ends) ? 'Access allowed' : 'Access blocked'}
+                  </span>
+                )}
                 <span>{p.modules?.map((k) => p.company[k]).join(' · ') || 'Package unassigned'}</span>
                 {p.review && (
                   <span
@@ -164,6 +182,15 @@ export default async function Directory({
                       Next review (optional)
                       <input name="review" type="date" defaultValue={p.review} />
                     </label>
+                    <label className="sm:col-span-2">
+                      Trial end date (required for trials, inclusive in Ireland)
+                      <input name="ends" type="date" defaultValue={p.ends} />
+                    </label>
+                    {p.linked && (
+                      <p className="sm:col-span-2">
+                        Changing status can block access immediately. Select Active to reactivate.
+                      </p>
+                    )}
                     <ModulePicker company={p.company} available={[...moduleKeys]} enabled={p.modules ?? []} />
                     <button
                       className="hr-button sm:col-span-2 justify-center"
@@ -201,7 +228,7 @@ export default async function Directory({
                     name="action"
                     value={p.archived ? 'restore' : 'archive'}
                   >
-                    {p.archived ? 'Restore' : 'Archive profile'}
+                    {p.archived ? 'Restore' : p.linked ? 'Archive and block access' : 'Archive profile'}
                   </button>
                 </form>
               </div>
@@ -215,8 +242,22 @@ export default async function Directory({
                 />
               )}
               {!p.archived && p.origin && (
-                <CheckPortal key={'check-' + p.revision} id={p.id} origin={p.origin}
-                  company={p.company} assigned={p.modules} />
+                <CheckPortal
+                  key={'check-' + p.revision}
+                  id={p.id}
+                  origin={p.origin}
+                  company={p.company}
+                  assigned={p.modules}
+                />
+              )}
+              {!p.archived && p.origin && (
+                <AccessLink
+                  key={'access-' + p.revision}
+                  id={p.id}
+                  revision={p.revision}
+                  linked={p.linked}
+                  save={save}
+                />
               )}
             </article>
           ))}

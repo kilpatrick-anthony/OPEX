@@ -1,3 +1,6 @@
+import { dedicated, workspaceConnection } from '@/lib/workspaceDb';
+import { portalOrigin } from '@/lib/company';
+import { checkAccess } from '@/lib/clientAccess';
 import { readModules, routeModule } from '@/lib/moduleSettings';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
@@ -22,6 +25,24 @@ function requiredPortalForPath(pathname: string): PortalKey | null {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (dedicated && pathname === '/api/client-access') return new NextResponse(null, {status:404});
+  if (process.env.CLIENT_CONTROL_URL !== undefined || process.env.CLIENT_ACCESS_TOKEN !== undefined) {
+    let status = 503;
+    try {
+      const control = portalOrigin(process.env.CLIENT_CONTROL_URL || '');
+      if (dedicated && control) {
+        const { identity } = await workspaceConnection();
+        if (identity) status = await checkAccess(control, process.env.CLIENT_ACCESS_TOKEN || '', identity);
+      }
+    } catch { status = 503; }
+    if (status !== 200) {
+      const message = status === 403 ? 'Portal access is paused. Contact your administrator.' :
+        'Portal access could not be confirmed. Please try again later.';
+      const headers = { 'Cache-Control': 'private, no-store' };
+      return pathname.startsWith('/api/') ? NextResponse.json({error:message},{status,headers}) :
+        new NextResponse(message,{status,headers});
+    }
+  }
   const area = routeModule(pathname);
   if (area) {
     try {
@@ -82,28 +103,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    '/Training/:path*',
-    '/staff/:path*',
-    '/admin/people/:path*',
-    '/clock/:path*',
-    '/careers/:path*',
-    '/berrygoodideas/:path*',
-    '/roster.webmanifest',
-    '/api/reports/:path*',
-    '/api/notifications/:path*',
-    '/training/:path*',
-    '/dashboard/:path*',
-    '/requests/:path*',
-    '/approval/:path*',
-    '/reports/:path*',
-    '/audit/:path*',
-    '/oaker/:path*',
-    '/hr/:path*',
-    '/api/hr/:path*',
-    '/api/dashboard',
-    '/api/audit',
-    '/api/requests/:path*',
-    '/api/oaker/:path*',
-  ],
+  matcher: ['/((?!_next/static/|_next/image/|favicon.ico$).*)'],
 };
