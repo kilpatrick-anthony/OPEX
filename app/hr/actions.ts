@@ -1,11 +1,14 @@
 'use server';
+import { readStarterPolicy } from '@/lib/starterPolicyServer';
+import { starterItems } from '@/lib/starterPolicy';
+
 
 import { randomBytes } from 'node:crypto';
 import { hashPassword } from '@/lib/password';
 import { redirect } from 'next/navigation';
 import { getHrActor, getHrPerson, manages } from '@/lib/hrAccess';
 import { hrDatabase } from '@/lib/hrDb';
-import { coreChecklist, recordKinds, statusByKind, type RecordKind, type RecordStatus } from '@/lib/hrTypes';
+import { recordKinds, statusByKind, type RecordKind, type RecordStatus } from '@/lib/hrTypes';
 
 const fail = (id?: number): never => redirect(id ? `/hr?person=${id}&error=1` : '/hr?error=1');
 const show = (id: number): never => redirect(`/hr?person=${id}&saved=1`);
@@ -54,7 +57,7 @@ export async function saveProfile(form: FormData) {
     )
   `).length !== secondaryStores.length)) return error('locations');
   const password = email ? await hashPassword(randomBytes(32).toString('base64url')) : null;
-  const checklist = !id && form.get('checklist') === 'on' ? coreChecklist : [];
+  const checklist = !id && form.get('checklist') === 'on' ? starterItems((await readStarterPolicy()).policy,title) : [];
   let saved: number;
   try {
     const [result] = await sql`
@@ -84,8 +87,8 @@ export async function saveProfile(form: FormData) {
         WHERE user_id = (SELECT user_id FROM prior)
           AND user_id IS DISTINCT FROM (SELECT id FROM selected_login) AND EXISTS (SELECT 1 FROM changed)
       ), seeded AS (
-        INSERT INTO hr_records (person_id, kind, title, status)
-        SELECT changed.id, item.value->>0, item.value->>1, 'open' FROM changed
+        INSERT INTO hr_records (person_id, kind, title, status, due_date)
+        SELECT changed.id, item.value->>0, item.value->>1, 'open', ${start}::date + (item.value->>2)::integer FROM changed
         CROSS JOIN LATERAL jsonb_array_elements(${JSON.stringify(checklist)}::jsonb) item(value)
       )
       INSERT INTO hr_events (person_id, actor, event)
@@ -217,3 +220,4 @@ export async function employeeUpdate(form: FormData) {
   `;
   return rows.length ? show(person) : fail(person);
 }
+

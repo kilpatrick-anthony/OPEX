@@ -1,3 +1,5 @@
+import { readStarterPolicy } from '@/lib/starterPolicyServer';
+import { packFor } from '@/lib/starterPolicy';
 import { getCompany } from '@/lib/companyServer';
 import { getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
@@ -61,6 +63,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
         percentile_cont(0.5) WITHIN GROUP (ORDER BY days) FILTER (WHERE finished) AS median FROM journeys` : [],
   ]);
   const names = new Map(stores.map(s=>[s.id,s.name]));
+  const suggested = person ? packFor((await readStarterPolicy()).policy,person.title) : 'team';
   const packLocations = person ? stores.filter((store) =>
     [person.store_id, ...person.secondary_store_ids].includes(store.id) && (ctx.editor || leadStores.includes(store.id)) &&
     !tasks.some((task) => task.shift && task.store_id === store.id)
@@ -79,7 +82,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
       {packLocations.length > 0 &&
         <form action={assignFirstShifts} className="hr-form">
           <input type="hidden" name="person" value={person.id}/>
-          <label>First five shifts pack<select name="pack" defaultValue={/lead/i.test(person.title) ? 'lead' : 'team'}>
+          <label>First five shifts pack<select name="pack" defaultValue={suggested}>
             {Object.entries(onboardingPacks).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select></label>
           <label>{t('Location')}<select name="location" defaultValue={packLocations.some((store) => store.id === person.store_id) ? person.store_id : packLocations[0].id}>

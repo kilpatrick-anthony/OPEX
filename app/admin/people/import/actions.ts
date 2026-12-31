@@ -1,9 +1,12 @@
 'use server';
+import { readStarterPolicy } from '@/lib/starterPolicyServer';
+import { starterItems } from '@/lib/starterPolicy';
+
 
 import { revalidatePath } from 'next/cache';
 import { getHrActor } from '@/lib/hrAccess';
 import { hrDatabase } from '@/lib/hrDb';
-import { coreChecklist } from '@/lib/hrTypes';
+
 import { maxStaffImportBytes, previewStaffCsv, type ImportStore, type StaffImportPreview } from '@/lib/staffImport';
 
 async function readUpload(form: FormData) {
@@ -40,11 +43,13 @@ export async function importStaff(form: FormData): Promise<StaffImportPreview & 
   const { actor, sql, preview } = await prepare(form);
   if (!actor || !sql || preview.error || !preview.rows.length || preview.rows.some((row) => row.issues.length)) return preview;
 
+  const policy = form.get('checklist') === 'yes' ? (await readStarterPolicy()).policy : null;
   const input = preview.rows.map((row) => ({
+    checklist: policy ? starterItems(policy,row.title) : [],
     name: row.name, title: row.title, store_id: row.home?.id ?? null,
     secondary_store_ids: row.secondary.map((store) => store.id), start_date: row.start,
   }));
-  const checklist = form.get('checklist') === 'yes' ? coreChecklist : [];
+
 
   // Serialize against other profile inserts and edits, then check against the latest committed directory.
   const [, results] = await sql.transaction([
@@ -52,7 +57,7 @@ export async function importStaff(form: FormData): Promise<StaffImportPreview & 
     sql`
       WITH input AS (
         SELECT * FROM jsonb_to_recordset(${JSON.stringify(input)}::jsonb)
-          AS employee(name text, title text, store_id integer, secondary_store_ids integer[], start_date date)
+          AS employee(name text, title text, store_id integer, secondary_store_ids integer[], start_date date, checklist jsonb)
       ), wanted_stores AS (
         SELECT store_id AS id FROM input WHERE store_id IS NOT NULL
         UNION SELECT unnest(secondary_store_ids) FROM input
@@ -66,11 +71,12 @@ export async function importStaff(form: FormData): Promise<StaffImportPreview & 
             SELECT 1 FROM hr_people p JOIN input i
               ON lower(btrim(regexp_replace(p.name, '[[:space:]]+', ' ', 'g'))) = lower(i.name)
           )
-        RETURNING id
+        RETURNING id,name,start_date
       ), seeded AS (
-        INSERT INTO hr_records (person_id, kind, title, status)
-        SELECT id, item.value->>0, item.value->>1, 'open' FROM inserted
-        CROSS JOIN jsonb_array_elements(${JSON.stringify(checklist)}::jsonb) item(value)
+        INSERT INTO hr_records (person_id, kind, title, status, due_date)
+        SELECT p.id, item.value->>0, item.value->>1, 'open', p.start_date + (item.value->>2)::integer
+        FROM inserted p JOIN input i ON i.name=p.name
+        CROSS JOIN LATERAL jsonb_array_elements(i.checklist) item(value)
       )
       INSERT INTO hr_events (person_id, actor, event)
         SELECT id, ${actor.id}, 'Profile created by CSV import' FROM inserted RETURNING person_id
@@ -82,3 +88,4 @@ export async function importStaff(form: FormData): Promise<StaffImportPreview & 
   revalidatePath('/hr');
   return { rows: [], imported: results.length };
 }
+

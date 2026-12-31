@@ -45,7 +45,7 @@ export function StaffImportForm() {
   return <section className="hr-panel space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">Upload staff CSV</h2>
-      <a className="hr-link text-sm" download="oakberry-staff-template.csv" href={template}>Download CSV template</a>
+      <a className="hr-link text-sm" download="staff-template.csv" href={template}>Download CSV template</a>
     </div>
     <p id="staff-import-help" className="text-sm leading-6 text-slate-600">
       Open the template in Excel and save as CSV UTF-8. Add up to {maxStaffImportRows} employees per file. Only Name is required.
@@ -63,7 +63,7 @@ export function StaffImportForm() {
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={checklist} onChange={(event) => setChecklist(event.target.checked)} />
-          Add the core onboarding checklist to each profile
+          Add the company checklist, including any role training and probation review
         </label>
         <button type="submit" value="preview" className="hr-button">Preview import</button>
       </fieldset>
@@ -105,3 +105,4 @@ export function StaffImportForm() {
     </form>
   </section>;
 }
+

@@ -1,4 +1,7 @@
 'use server';
+import { readStarterPolicy } from '@/lib/starterPolicyServer';
+import { packFor } from '@/lib/starterPolicy';
+
 
 import { redirect } from 'next/navigation';
 import { getHrPerson, manages } from '@/lib/hrAccess';
@@ -23,7 +26,7 @@ export async function assignFirstShifts(form: FormData) {
   if (!store || ![person.store_id, ...person.secondary_store_ids].includes(store) ||
       (!ctx.hr.isDirector && !ctx.hr.stores.includes(store))) return result(destination);
 
-  const pack = textField(form, 'pack') || (/lead/i.test(person.title) ? 'lead' : 'team');
+  const pack = textField(form, 'pack') || packFor((await readStarterPolicy()).policy,person.title);
   if (pack !== 'team' && pack !== 'lead') return result(destination);
   const tasks = onboardingTasks(pack);
   const sql = await developmentDatabase();
@@ -134,3 +137,4 @@ export async function assignOakerCoaching(form: FormData) {
     VALUES (${id}, ${finding.store}, ${title}, ${finding.id}, ${finding.title}) ON CONFLICT DO NOTHING`;
   return result('/hr/skills', true);
 }
+

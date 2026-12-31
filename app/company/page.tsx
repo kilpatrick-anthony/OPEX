@@ -1,3 +1,5 @@
+import { StarterEditor } from './StarterEditor';
+import { readStarterPolicy, writeStarterPolicy } from '@/lib/starterPolicyServer';
 import { ExportCheck } from './PortalCheck';
 import { dedicated, workspaceConnection } from '@/lib/workspaceDb';
 import { ModulePicker } from './ModulePicker';
@@ -19,6 +21,23 @@ async function requireAdmin() {
   const user = await getInternalUser();
   if (user?.role !== 'super_admin') redirect('/portal');
   return user;
+}
+
+async function saveStarter(form:FormData) {
+  'use server';
+  const user=await requireAdmin();
+  if (!(await getModules()).enabled.includes('hr')) redirect('/company');
+  let result='policyInvalid';
+  try {
+    const revision=String(form.get('revision'));
+    if (/^\d+$/.test(revision)) {
+      result=await writeStarterPolicy(user.id,Number(revision),JSON.parse(String(form.get('policy'))));
+    }
+  } catch { redirect('/company?result=error'); }
+  revalidatePath('/company');
+  revalidatePath('/hr','layout');
+  revalidatePath('/admin/people','layout');
+  redirect('/company?result='+result);
 }
 
 async function changeModules(form:FormData){
@@ -68,6 +87,7 @@ const messages = new Map([
     'review',
     'Check your settings and choose a unique effective date for each rate. Refresh before retrying.',
   ],
+  ['policyInvalid', 'Review the onboarding checklist and job titles.'],
   ['modules', 'Choose at least one workspace included in your package.'],
   ['saved', 'Settings saved.'],
   ['invalid', 'Check the names and logo address. Use HTTPS or leave the logo blank.'],
@@ -81,6 +101,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
   const modules=await getModules();
   const { identity } = await workspaceConnection();
   const people=modules.enabled.includes('hr');
+  const starter = people ? await readStarterPolicy().catch(()=>null) : null;
   const settings = people ? await policy().catch(() => null) : null;
   const sql = settings ? await rosterDatabase() : null;
   const rates = sql
@@ -109,6 +130,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
         available: modules.available, enabled: modules.enabled,
       }} />}
       <BrandEditor key={revision} initial={company} resetBrand={initial} revision={revision} submit={update} />
+      {people && (starter ? <StarterEditor key={'starter-'+starter.revision} {...starter} save={saveStarter}/> : <p>Onboarding settings unavailable.</p>)}
       {!people ? null : settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">
           <h2 className="text-lg font-semibold">Roster settings</h2>
@@ -156,4 +178,5 @@ export default async function Settings({ searchParams }: { searchParams: { resul
     </main>
   );
 }
+
 
