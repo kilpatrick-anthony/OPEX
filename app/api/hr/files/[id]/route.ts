@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
   return new Response(new Uint8Array(Buffer.from(file.contents, 'base64')), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="oakberry-hr-${id}.pdf"`,
+      'Content-Disposition': `attachment; filename="hr-document-${id}.pdf"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',

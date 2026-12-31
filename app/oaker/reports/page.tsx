@@ -666,7 +666,7 @@ export default function OakerReportsPage() {
                 value={recipientInput}
                 onChange={(event) => setRecipientInput(event.target.value)}
                 rows={4}
-                placeholder="name@oakberry.ie, another@example.com"
+                placeholder="name@example.com, another@example.com"
                 className="mt-1.5 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal text-slate-900 outline-none focus:border-emerald-300 focus:bg-white"
                 disabled={emailingReportId === emailReportTarget.id}
               />

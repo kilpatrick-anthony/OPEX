@@ -41,3 +41,27 @@ test('all six staff languages use the current company and preserve custom questi
   const custom = 'How did the meeting with OAKBERRY go?';
   assert.equal(staffPrompt(custom, name), custom);
 });
+
+test('older profiles get safe link defaults and explicit links stay company-specific', () => {
+  for (const profile of [clientDefaults, defaults]) {
+    const { trainingUrl, applicantPrivacyUrl, ...old } = profile;
+    assert.deepEqual(parseCompany(old), profile);
+  }
+  for (const key of ['trainingUrl', 'applicantPrivacyUrl']) {
+    const url = 'https://example.org/staff/notice';
+    assert.equal(parseCompany({ ...clientDefaults, [key]: url })[key], url);
+    assert.equal(parseCompany({ ...clientDefaults, [key]: 'https://login:password@example.org' }), null);
+    assert.equal(parseCompany({ ...clientDefaults, [key]: 'javascript:void(0)' }), null);
+    assert.equal(parseCompany(clientDefaults)[key], '');
+  }
+});
+test('new company-branded survey questions retain built-in translations', () => {
+  const translate = makeHrTranslator(hrSurveyMessages);
+  const key = 'I would recommend OAKBERRY as a place to work.';
+  const question = staffPrompt(key, 'North & West');
+  assert.ok(!question.includes('OAKBERRY'));
+  assert.equal(
+    staffPrompt(question, 'North & West', (s) => translate('fr', s)),
+    translate('fr', key).replace('OAKBERRY', 'North & West'),
+  );
+});

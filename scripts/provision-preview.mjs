@@ -35,6 +35,8 @@ export async function provision(kit, env, { send, setup, record, sleep }) {
     VERCEL_TOKEN,
     VERCEL_TEAM_ID,
     PREVIEW_SHA,
+    PREVIEW_REPO_ID,
+    PREVIEW_BRANCH,
     FIRST_ADMIN_PASSWORD,
   } = env;
   if (
@@ -43,6 +45,13 @@ export async function provision(kit, env, { send, setup, record, sleep }) {
     !NEON_REGION_ID ||
     !VERCEL_TOKEN ||
     !VERCEL_TEAM_ID ||
+    !/^[1-9]\d*$/.test(PREVIEW_REPO_ID || '') ||
+    !Number.isSafeInteger(Number(PREVIEW_REPO_ID)) ||
+    !/^[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,199}$/.test(PREVIEW_BRANCH || '') ||
+    PREVIEW_BRANCH.split('/').some(
+      (part) =>
+        !part || part.startsWith('.') || part.endsWith('.') || part.endsWith('.lock') || part.includes('..'),
+    ) ||
     !/^[a-f0-9]{40}$/.test(PREVIEW_SHA || '') ||
     !FIRST_ADMIN_PASSWORD ||
     FIRST_ADMIN_PASSWORD.length < 16 ||
@@ -50,7 +59,9 @@ export async function provision(kit, env, { send, setup, record, sleep }) {
     env.DATABASE_URL ||
     env.CLIENT_DATABASE_URL
   )
-    throw Error('Check credentials, commit, password and database settings in PROVISIONING.md.');
+    throw Error(
+      'Check credentials, repository ID, branch, commit, password and database settings in PROVISIONING.md.',
+    );
   async function api(url, key, body) {
     let r;
     try {
@@ -119,7 +130,7 @@ export async function provision(kit, env, { send, setup, record, sleep }) {
   const deployment = await vercel('v13/deployments', {
     name,
     project: project.id,
-    gitSource: { type: 'github', repoId: 1204988432, ref: 'platform/brand-workspaces', sha: PREVIEW_SHA },
+    gitSource: { type: 'github', repoId: Number(PREVIEW_REPO_ID), ref: PREVIEW_BRANCH, sha: PREVIEW_SHA },
   });
   if (!/^dpl_[a-zA-Z0-9]+$/.test(deployment.id) || deployment.target === 'production')
     throw Error('Unexpected deployment response. Inspect Vercel.');

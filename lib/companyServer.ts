@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { dedicated, scope, workspaceConnection } from './workspaceDb';
-import { clientDefaults, defaults, parseCompany, type Company } from './company';
+import { hostDefaults, scope, workspaceConnection } from './workspaceDb';
+import { parseCompany, type Company } from './company';
 
 export { scope } from './workspaceDb';
 import { readModules } from './moduleSettings';
@@ -29,7 +29,7 @@ export const getCompany = cache(async () => {
     const [row] = await sql`SELECT settings, revision FROM portal_company WHERE scope = ${scope}`;
     return { company: parseCompany(row?.settings || {}) ?? initial, initial, revision: Number(row?.revision ?? 0) };
   } catch {
-    const initial = dedicated ? clientDefaults : defaults;
+    const initial = hostDefaults;
     return { company: initial, initial, revision: -1 };
   }
 });
@@ -44,3 +44,4 @@ export async function saveCompany(company: Company, revision: number) {
         WHERE scope = ${scope} AND revision = ${revision} RETURNING revision`;
   return rows.length === 1;
 }
+

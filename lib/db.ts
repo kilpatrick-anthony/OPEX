@@ -1,5 +1,5 @@
 import { photoId } from '@/lib/oakerPhotos';
-import { dedicated, workspaceSql as getSql } from './workspaceDb';
+import { legacyHost, workspaceSql as getSql } from './workspaceDb';
 import { OAKER_ANSWERS, OAKER_QUESTIONS, calculateOakerRating, type OakerAnswer, type OakerMode, type OakerQuestion, type OakerQuestionStats, type OakerRating } from '@/lib/oaker';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, serializePortalAccess, type PortalKey } from '@/lib/portalAccess';
 
@@ -186,7 +186,7 @@ export async function ensureSchema() {
     sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`,
     sql`CREATE UNIQUE INDEX IF NOT EXISTS oaker_inspections_importkey_idx ON oaker_inspections (importKey)`,
   ]);
-  if (!dedicated) await consolidateFieldLocations(sql);
+  if (legacyHost) await consolidateFieldLocations(sql);
   await seedOakerQuestions(sql);
 }
 
@@ -260,7 +260,7 @@ async function ensureRequiredMigrationsOnce() {
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS sortOrder INTEGER NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`;
       await sql`ALTER TABLE oaker_questions ADD COLUMN IF NOT EXISTS updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP`;
-      if (!dedicated) await consolidateFieldLocations(sql);
+      if (legacyHost) await consolidateFieldLocations(sql);
       await seedOakerQuestions(sql);
     })().catch((err) => {
       requiredMigrationsReady = null;
@@ -630,7 +630,7 @@ function getConfiguredOakerRecipients(): { name: string; email: string }[] {
 }
 
 export async function getOakerEmailRecipients(storeId?: number): Promise<{ name: string; email: string }[]> {
-  const defaultOakerRecipient = dedicated ? null : parseEmailRecipient(DEFAULT_OAKER_EMAIL_RECIPIENTS);
+  const defaultOakerRecipient = legacyHost ? parseEmailRecipient(DEFAULT_OAKER_EMAIL_RECIPIENTS) : null;
   const recipients = [
     ...(await getDirectorEmails()),
     ...(storeId ? await getStoreManagerEmails(storeId) : []),
@@ -790,7 +790,7 @@ export async function createStore(name: string, budget: number): Promise<Store> 
   const sql = await getSql();
   const normalizedName = name.trim();
   const locationAliases = ['field', 'field based', 'field based team', 'field team'];
-  if (!dedicated && locationAliases.includes(normalizedName.toLowerCase())) {
+  if (legacyHost && locationAliases.includes(normalizedName.toLowerCase())) {
     throw new Error('Warehouse is the location used for field-based work.');
   }
   const result = await sql`INSERT INTO stores (name, budget) VALUES (${normalizedName}, ${budget}) RETURNING *`;
@@ -1357,3 +1357,4 @@ export async function getDashboardData(from: string, to: string) {
     topExpenses: topExpenses as RequestRecord[],
   };
 }
+

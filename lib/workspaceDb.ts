@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { clientIdentity, defaults, moduleKeys, parseModules, parseCompany, portalOrigin } from './company';
+import { clientIdentity, clientDefaults, defaults, moduleKeys, parseModules, parseCompany, portalOrigin } from './company';
 
 export const scope = process.env.VERCEL_ENV === 'preview'
   ? 'preview/' + (process.env.VERCEL_GIT_COMMIT_REF || process.env.VERCEL_URL)
@@ -7,6 +7,8 @@ export const scope = process.env.VERCEL_ENV === 'preview'
 
 export const dedicated =
   process.env.CLIENT_PROFILE_ID !== undefined || process.env.CLIENT_DATABASE_URL !== undefined;
+export const legacyHost = !dedicated && process.env.PORTAL_BRAND !== 'independent';
+export const hostDefaults = legacyHost ? defaults : clientDefaults;
 async function connect() {
   const url = dedicated ? process.env.CLIENT_DATABASE_URL : process.env.DATABASE_URL;
   if (!url) throw Error('Missing workspace database configuration.');
@@ -14,7 +16,7 @@ async function connect() {
   if (!dedicated) {
     const [row] = await sql`SELECT to_regclass('public.portal_identity') IS NOT NULL AS bound`;
     if (row.bound) throw Error('A client database requires its own deployment settings.');
-    return { sql, identity: null, initial: defaults, available: [...moduleKeys] };
+    return { sql, identity: null, initial: hostDefaults, available: [...moduleKeys] };
   }
   const expected = clientIdentity(process.env.CLIENT_PROFILE_ID || '', process.env.NEXTAUTH_URL || '');
   const publicUrl = process.env.NEXT_PUBLIC_APP_URL;
@@ -46,4 +48,5 @@ export function workspaceConnection() {
 export async function workspaceSql() {
   return (await workspaceConnection()).sql;
 }
+
 

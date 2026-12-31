@@ -65,7 +65,7 @@ export function CreateCompany({
     setError('');
     if (!origin || !kit.brand)
       return setError(
-        'Check the company and ideas names, optional HTTPS website and HTTPS portal address without a path.',
+        'Check the company and ideas names, optional HTTPS links and HTTPS portal address without a path.',
       );
     if (step === 1) {
       const modules = parseModules(new FormData(form.current!).getAll('module'));
@@ -189,6 +189,24 @@ export function CreateCompany({
               />
             </label>
             <label className="sm:col-span-2">
+              Training resource (optional HTTPS link)
+              <input
+                type="url"
+                maxLength={1024}
+                value={brand.trainingUrl}
+                onChange={(e) => setBrand({ ...brand, trainingUrl: e.target.value })}
+              />
+            </label>
+            <label className="sm:col-span-2">
+              Applicant privacy notice (optional HTTPS link)
+              <input
+                type="url"
+                maxLength={1024}
+                value={brand.applicantPrivacyUrl}
+                onChange={(e) => setBrand({ ...brand, applicantPrivacyUrl: e.target.value })}
+              />
+            </label>
+            <label className="sm:col-span-2">
               Portal address
               <input
                 required
@@ -271,6 +289,12 @@ export function CreateCompany({
           <div className="space-y-3 break-words">
             <h2 className="font-bold text-lg">{brand.name}</h2>
             <p>{origin}</p>
+            {selected.includes('hr') && (
+              <>
+                <p>Training · {brand.trainingUrl || 'Training Academy'}</p>
+                <p>Applicant privacy notice · {brand.applicantPrivacyUrl || 'Not configured'}</p>
+              </>
+            )}
             {brand.website && <p>Website · {brand.website}</p>}
             {selected.includes('hr') && <p>Staff ideas · {brand.ideas}</p>}
             <p>{selected.map((k) => brand[k]).join(' · ')}</p>

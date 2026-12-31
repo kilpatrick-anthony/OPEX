@@ -107,7 +107,7 @@ const messages = new Map([
   ['policyInvalid', 'Review the onboarding checklist and job titles.'],
   ['modules', 'Choose at least one workspace included in your package.'],
   ['saved', 'Settings saved.'],
-  ['invalid', 'Check the names and logo address. Use HTTPS or leave the logo blank.'],
+  ['invalid', 'Check the names and links. Use HTTPS for public links or leave them blank.'],
   ['error', 'Unable to save settings. Please try again.'],
   ['stale', 'Another admin saved changes. Review the latest values before saving again.'],
 ]);
@@ -197,6 +197,3 @@ export default async function Settings({ searchParams }: { searchParams: { resul
     </main>
   );
 }
-
-
-

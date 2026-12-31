@@ -12,6 +12,8 @@ const labels: Record<keyof Company, string> = {
   oaker: 'Standards',
   ideas: 'Staff ideas name',
   website: 'Public website (optional HTTPS link)',
+  trainingUrl: 'Training resource (HTTPS, blank opens the Training Academy)',
+  applicantPrivacyUrl: 'Applicant privacy notice (HTTPS)',
 };
 export function BrandEditor({
   initial,
@@ -102,6 +104,11 @@ export function BrandEditor({
           </a>
         )}
       </details>
+      {!values.applicantPrivacyUrl && (
+        <p className="text-sm text-amber-900">
+          No applicant privacy link is configured. Add your own notice before advertising vacancies.
+        </p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {(Object.keys(labels) as (keyof Company)[]).map((key) => (
         <div key={key}>
@@ -117,9 +124,15 @@ export function BrandEditor({
                     ? 'hidden'
                     : 'text'
               }
-              required={key !== 'logo' && key !== 'website'}
+              required={!['logo', 'website', 'trainingUrl', 'applicantPrivacyUrl'].includes(key)}
               className="h-11 w-full min-w-0 rounded-lg border px-3 font-normal"
-              maxLength={key === 'logo' ? 160000 : key === 'website' ? 1024 : 40}
+              maxLength={
+                key === 'logo'
+                  ? 160000
+                  : ['website', 'trainingUrl', 'applicantPrivacyUrl'].includes(key)
+                    ? 1024
+                    : 40
+              }
               value={values[key]}
               onChange={(e) => setValues({ ...values, [key]: e.target.value })}
             />

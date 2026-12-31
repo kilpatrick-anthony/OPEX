@@ -19,6 +19,8 @@ const env = {
   VERCEL_TEAM_ID: 'team',
   VERCEL_TOKEN: 'provider-key',
   FIRST_ADMIN_PASSWORD: 'only-for-local-child',
+  PREVIEW_REPO_ID: '12345',
+  PREVIEW_BRANCH: 'preview/example',
   PREVIEW_SHA: 'a'.repeat(40),
 };
 const name = validate(kit);
@@ -61,6 +63,12 @@ test('dedicated project, preview-only variables and pinned build', async () => {
   assert.equal(calls.length, 4);
   assert.equal(calls[2].body.project, 'prj_new');
   assert.equal(calls[2].body.target, undefined);
+  assert.deepEqual(calls[2].body.gitSource, {
+    type: 'github',
+    repoId: 12345,
+    ref: 'preview/example',
+    sha: env.PREVIEW_SHA,
+  });
   assert.ok(calls[1].body.environmentVariables.every((item) => item.target.join() === 'preview'));
   assert.ok(!JSON.stringify(calls).includes(env.FIRST_ADMIN_PASSWORD));
   assert.ok(!JSON.stringify(logs).includes('secret'));
@@ -76,6 +84,14 @@ test('refuses invalid plans and shared database settings before provisioning', a
   ])
     assert.throws(() => validate({ ...kit, ...fields }));
   await assert.rejects(provision(kit, { ...env, DATABASE_URL: 'existing' }, deps));
+  for (const patch of [
+    { PREVIEW_REPO_ID: '' },
+    { PREVIEW_REPO_ID: '1.2' },
+    { PREVIEW_BRANCH: '' },
+    { PREVIEW_BRANCH: 'a/../b' },
+  ]) {
+    await assert.rejects(provision(kit, { ...env, ...patch }, deps));
+  }
   assert.equal(calls.length, 0);
 });
 test('no deployment after database failure or repeat start', async () => {

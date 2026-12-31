@@ -7,6 +7,10 @@ const templates = new Set([
 ]);
 
 export function staffPrompt(source: string, company: string, translate = (text: string) => text) {
-  const localised = translate(source);
-  return templates.has(source) ? localised.replace('OAKBERRY', () => company) : localised;
+  for (const template of templates) {
+    if (source === template || source === template.replace('OAKBERRY', () => company)) {
+      return translate(template).replace('OAKBERRY', () => company);
+    }
+  }
+  return translate(source);
 }
