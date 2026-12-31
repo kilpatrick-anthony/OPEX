@@ -8,8 +8,9 @@ import { getHrPerson, manages } from '@/lib/hrAccess';
 import { getModules } from '@/lib/companyServer';
 import { listCoachingFindings } from '@/lib/peopleOaker';
 import { developmentDatabase, formId, getDevelopmentActor, textField } from '@/lib/peopleDevelopmentDb';
-import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
-import { getOnboardingLesson, onboardingTasks } from '@/lib/onboardingLessons';
+import { skillLabels } from '@/lib/peopleDevelopment';
+import { readShiftPlan,lessonArchive } from '@/lib/shiftPlanServer';
+import { tasksFor } from '@/lib/shiftPlan';
 
 function result(path = '/hr/skills', ok = false): never {
   redirect(`${path}${path.includes('?') ? '&' : '?'}result=${ok ? 'saved' : 'error'}`);
@@ -28,7 +29,9 @@ export async function assignFirstShifts(form: FormData) {
 
   const pack = textField(form, 'pack') || packFor((await readStarterPolicy()).policy,person.title);
   if (pack !== 'team' && pack !== 'lead') return result(destination);
-  const tasks = onboardingTasks(pack);
+  const plan=await readShiftPlan();
+  if(textField(form,'revision')!==String(plan.revision)) return result(destination);
+  const tasks = tasksFor(plan.lessons,pack);
   const sql = await developmentDatabase();
   const assigned = await sql`INSERT INTO hr_shift_tasks (person_id, store_id, shift, title, skill, lesson_key, status, completed_at, completed_by)
     SELECT p.id, s.id, task.shift, task.title, task.skill, task.skill,
@@ -36,9 +39,9 @@ export async function assignFirstShifts(form: FormData) {
       CASE WHEN signoff.signed_by IS NOT NULL THEN now() END, signoff.signed_by
     FROM hr_people p JOIN stores s ON s.id=${store} AND s.isactive
       AND (s.id=p.store_id OR s.id=ANY(p.secondary_store_ids))
-    CROSS JOIN jsonb_to_recordset(${JSON.stringify(tasks)}::jsonb) AS task(shift integer, title text, skill text)
+    CROSS JOIN jsonb_to_recordset(${JSON.stringify(tasks.map(t=>({...t,is_local:t.local})))}::jsonb) AS task(shift integer, title text, skill text, is_local boolean)
     LEFT JOIN hr_skill_checks signoff ON signoff.person_id = p.id AND signoff.skill = task.skill
-      AND signoff.location = CASE WHEN task.skill IN ('induction','close','handover') THEN s.id ELSE 0 END
+      AND signoff.location = CASE WHEN task.is_local THEN s.id ELSE 0 END
       AND signoff.status IN ('signed_off','trainer')
     WHERE p.id=${id} AND p.archived_at IS NULL
       AND (${ctx.hr.isDirector} OR (p.user_id IS DISTINCT FROM ${ctx.user.id} AND p.store_id=ANY(${ctx.hr.stores}::integer[])))
@@ -59,7 +62,8 @@ export async function updateShiftTask(form: FormData) {
   if (!person || person.archived_at || (ready ? person.user_id !== ctx.user.id : !manages(ctx.hr, person))) return result(path);
   const evidence = textField(form, 'evidence');
   if (evidence.length > 2000) return result(path);
-  const skill = standardSkills.find(s => s.key === task.skill);
+  const skill = task.skill ? (await lessonArchive([task.skill])).get(task.skill) : undefined;
+  if(task.skill && !skill) return result(path);
   const location = skill?.local ? task.store_id : 0;
   const updated = await sql`
     WITH changed AS (
@@ -89,7 +93,7 @@ export async function submitOnboardingQuiz(form: FormData) {
   const [task] = await sql`SELECT t.lesson_key FROM hr_shift_tasks t JOIN hr_people p ON p.id=t.person_id
     WHERE t.id=${id} AND p.id=${ctx.hr.personId} AND p.user_id=${ctx.user.id} AND p.archived_at IS NULL
       AND t.status='open' AND t.quiz_passed_at IS NULL`;
-  const lesson = task?.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
+  const lesson = task?.lesson_key ? (await lessonArchive([task.lesson_key])).get(task.lesson_key) : undefined;
   if (!lesson || textField(form, 'answer') !== String(lesson.answer)) {
     redirect(`/staff/my-week?result=quiz-retry&task=${id}#task-${id}`);
   }
@@ -102,7 +106,8 @@ export async function submitOnboardingQuiz(form: FormData) {
 export async function setSkillStatus(form: FormData) {
   const ctx = await getDevelopmentActor();
   const id = formId(textField(form, 'person'));
-  const skill = standardSkills.find(s => s.key === textField(form, 'skill'));
+  if(!ctx?.hr||!id) return result();
+  const skill = (await readShiftPlan()).lessons.find(s => s.key === textField(form, 'skill'));
   const status = textField(form, 'status');
   const evidence = textField(form, 'evidence');
   if (!ctx?.hr || !id || !skill || !Object.hasOwn(skillLabels, status) || evidence.length > 2000) return result();
@@ -137,4 +142,5 @@ export async function assignOakerCoaching(form: FormData) {
     VALUES (${id}, ${finding.store}, ${title}, ${finding.id}, ${finding.title}) ON CONFLICT DO NOTHING`;
   return result('/hr/skills', true);
 }
+
 

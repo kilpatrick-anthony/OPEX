@@ -107,7 +107,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   skills: [
     { title: 'Check the skills matrix', steps: [
       'Open Skills & Onboarding and use the Location filter to find the people and sign-offs visible to you.',
-      'Skills such as bowl building can carry across locations. Store inductions and other site-specific skills are recorded against a particular store.',
+      'Shared skills carry across locations. Site-specific skills require a separate sign-off at each location. Previous versions remain visible when a skill changes.',
     ] },
   ],
   documents: [{ title: 'Prepare and electronically sign staff paperwork', steps: [

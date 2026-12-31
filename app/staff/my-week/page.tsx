@@ -9,7 +9,7 @@ import { getMyPulse } from '@/lib/hrPulseDb';
 import { PulseCard } from '@/app/hr/pulse/pulseCard';
 import { dublinDate } from '@/lib/hrTypes';
 import { listHrRecords, getHrPerson } from '@/lib/hrAccess';
-import { getOnboardingLesson } from '@/lib/onboardingLessons';
+import { lessonArchive } from '@/lib/shiftPlanServer';
 import { submitOnboardingQuiz, updateShiftTask } from '@/app/hr/skills/actions';
 import { acknowledgeNotice, archiveNotice, publishNotice } from './actions';
 
@@ -48,6 +48,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     ctx.hr && person ? listHrRecords({...ctx.hr, isDirector:false, stores:[]}, [person]) : [],
     getMyPulse(ctx.hr),
   ]);
+  const lessons=await lessonArchive(tasks.map(task=>task.lesson_key).filter(Boolean));
   const pendingDocuments = ctx.hr && person ? (await listDocumentIssues({...ctx.hr, isDirector:false, stores:[]})).filter(doc => doc.status === 'issued') : [];
   const active = records.filter(record => record.employee_visible && ['training','probation','review','goal'].includes(record.kind) &&
     !['complete','exempt','draft','published'].includes(record.status));
@@ -78,7 +79,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
         <ul className="mt-2 divide-y divide-slate-100">
           {surveys.map((s,index) => <li id={index === 0 ? "surveys" : undefined} className="scroll-mt-32 py-3" key={`survey-${s.id}`}><Link className="hr-link" href={`/staff/culture/${s.id}`}>{s.title}</Link><span className="ml-3 text-sm text-slate-600">{t('Closes {date}', {date:formatHrDate(locale, s.closes)})}</span></li>)}
           {tasks.map(task => {
-            const lesson = task.lesson_key ? getOnboardingLesson(task.lesson_key) : undefined;
+            const lesson = task.lesson_key ? lessons.get(task.lesson_key) : undefined;
             return <li className="scroll-mt-32 py-3" id={`task-${task.id}`} key={`task-${task.id}`}>
               <p className="font-medium">{task.shift ? `${t('Shift {n}', {n:task.shift})} · ` : ''}{task.shift ? t(task.title) : task.title}</p>
               <p className="text-sm text-slate-600">{t(task.status === 'ready' ? 'Awaiting sign-off' : task.status === 'complete' ? 'Signed off' : 'To do')}{task.shift && task.location && ` · ${task.location}`}</p>
@@ -136,4 +137,5 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     </StaffInputShell>
   );
 }
+
 

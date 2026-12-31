@@ -8,7 +8,8 @@ import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor, formId } from '@/lib/peopleDevelopmentDb';
 import { getModules } from '@/lib/companyServer';
 import { listCoachingFindings } from '@/lib/peopleOaker';
-import { skillLabels, standardSkills } from '@/lib/peopleDevelopment';
+import { readShiftPlan,lessonArchive } from '@/lib/shiftPlanServer';
+import { skillLabels } from '@/lib/peopleDevelopment';
 import { onboardingPacks } from '@/lib/onboardingLessons';
 import { assignFirstShifts, assignOakerCoaching, updateShiftTask, setSkillStatus } from './actions';
 
@@ -62,6 +63,10 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
     ) SELECT count(*)::integer AS total,count(*) FILTER (WHERE finished)::integer AS finished,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY days) FILTER (WHERE finished) AS median FROM journeys` : [],
   ]);
+  const plan=await readShiftPlan();
+  const previous=Array.from(new Set(checks.map(c=>String(c.skill)))).filter(key=>!plan.lessons.some(l=>l.key===key));
+  const history=await lessonArchive(previous);
+  const standardSkills=[...plan.lessons,...previous.map(key=>({key,local:history.get(key)?.local??true,title:(history.get(key)?.title??'Skill')+' (previous)'}))];
   const names = new Map(stores.map(s=>[s.id,s.name]));
   const suggested = person ? packFor((await readStarterPolicy()).policy,person.title) : 'team';
   const packLocations = person ? stores.filter((store) =>
@@ -81,6 +86,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
       </div>
       {packLocations.length > 0 &&
         <form action={assignFirstShifts} className="hr-form">
+          <input type="hidden" name="revision" value={plan.revision}/>
           <input type="hidden" name="person" value={person.id}/>
           <label>First five shifts pack<select name="pack" defaultValue={suggested}>
             {Object.entries(onboardingPacks).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -104,7 +110,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
       <details className="mt-4"><summary className="cursor-pointer font-semibold text-violet-800">Record a skill sign-off</summary>
         <form action={setSkillStatus} className="hr-form">
           <input type="hidden" name="person" value={person.id}/>
-          <label>Skill<select name="skill">{standardSkills.map(s=><option key={s.key} value={s.key}>{s.title}</option>)}</select></label>
+          <label>Skill<select name="skill">{plan.lessons.map(s=><option key={s.key} value={s.key}>{s.title}</option>)}</select></label>
           <label>Status<select name="status" defaultValue="signed_off">{Object.entries(skillLabels).map(([v,label])=><option value={v} key={v}>{label}</option>)}</select></label>
           <label>Location for site-specific skills<select name="location"><option value="">Home location</option>{stores.filter(s=>person.secondary_store_ids.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
           <label>Evidence (optional)<input name="evidence" maxLength={2000}/></label>
@@ -146,4 +152,5 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
     </section>
   </StaffInputShell>;
 }
+
 

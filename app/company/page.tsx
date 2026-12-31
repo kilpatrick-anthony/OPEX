@@ -1,3 +1,5 @@
+import { ShiftEditor } from './ShiftEditor';
+import { foodLessons,readShiftPlan,publishShiftPlan } from '@/lib/shiftPlanServer';
 import { StarterEditor } from './StarterEditor';
 import { readStarterPolicy, writeStarterPolicy } from '@/lib/starterPolicyServer';
 import { ExportCheck } from './PortalCheck';
@@ -21,6 +23,20 @@ async function requireAdmin() {
   const user = await getInternalUser();
   if (user?.role !== 'super_admin') redirect('/portal');
   return user;
+}
+
+async function saveLessons(form:FormData){
+ 'use server';
+ const user=await requireAdmin();
+ if(!(await getModules()).enabled.includes('hr'))redirect('/company');
+ let result='lessonsInvalid';
+ try{
+ const rev=String(form.get('revision'));
+ if(/^\d+$/.test(rev)) result=await publishShiftPlan(user.id,Number(rev),JSON.parse(String(form.get('lessons'))));
+ }catch{redirect('/company?result=error')}
+ revalidatePath('/company');
+ revalidatePath('/hr/skills');
+ redirect('/company?result='+result);
 }
 
 async function saveStarter(form:FormData) {
@@ -87,6 +103,7 @@ const messages = new Map([
     'review',
     'Check your settings and choose a unique effective date for each rate. Refresh before retrying.',
   ],
+  ['lessonsInvalid','Check all six lessons and quiz answers.'],
   ['policyInvalid', 'Review the onboarding checklist and job titles.'],
   ['modules', 'Choose at least one workspace included in your package.'],
   ['saved', 'Settings saved.'],
@@ -101,6 +118,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
   const modules=await getModules();
   const { identity } = await workspaceConnection();
   const people=modules.enabled.includes('hr');
+  const shifts=people?await readShiftPlan().catch(()=>null):null;
   const starter = people ? await readStarterPolicy().catch(()=>null) : null;
   const settings = people ? await policy().catch(() => null) : null;
   const sql = settings ? await rosterDatabase() : null;
@@ -131,6 +149,7 @@ export default async function Settings({ searchParams }: { searchParams: { resul
       }} />}
       <BrandEditor key={revision} initial={company} resetBrand={initial} revision={revision} submit={update} />
       {people && (starter ? <StarterEditor key={'starter-'+starter.revision} {...starter} save={saveStarter}/> : <p>Onboarding settings unavailable.</p>)}
+      {people && (shifts?<ShiftEditor key={'lessons-'+shifts.revision} revision={shifts.revision} initial={shifts.lessons} food={foodLessons} save={saveLessons}/>:<p>Shift lessons unavailable.</p>)}
       {!people ? null : settings ? (
         <section className="workspace-card mt-4 grid gap-5 p-5">
           <h2 className="text-lg font-semibold">Roster settings</h2>
@@ -178,5 +197,6 @@ export default async function Settings({ searchParams }: { searchParams: { resul
     </main>
   );
 }
+
 
 
