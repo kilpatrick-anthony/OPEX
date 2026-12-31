@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -10,9 +11,13 @@ import { onboardingPacks } from '@/lib/onboardingLessons';
 import { assignFirstShifts, assignOakerCoaching, updateShiftTask, setSkillStatus } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Skills & Onboarding | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Skills & Onboarding' + ' | ' + company.name };
+}
 
 export default async function SkillsPage({ searchParams }: { searchParams: { location?: string; person?: string; finding?: string; result?: string } }) {
+  const { company } = await getCompany();
   const t = getHrText();
   const ctx = await getDevelopmentActor();
   if (!ctx?.hr) redirect('/staff/my-week');
@@ -62,7 +67,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
   ) : [];
   return <StaffInputShell title="Skills & Onboarding" description="Track the first five shifts, practical sign-offs and coaching follow-ups.">
     {searchParams.result && <p role="status">{t(searchParams.result === 'saved' ? 'Changes saved.' : 'The change could not be saved.')}</p>}
-    {linkedFinding && <p className="rounded-xl bg-violet-100 p-3 text-sm text-violet-950">OAKER action #{linkedFinding.id} · {linkedFinding.title}. Choose an employee to assign coaching.</p>}
+    {linkedFinding && <p className="rounded-xl bg-violet-100 p-3 text-sm text-violet-950">{company.oaker} action #{linkedFinding.id} · {linkedFinding.title}. Choose an employee to assign coaching.</p>}
     {onboarding[0]?.total > 0 && <section className="hr-panel"><h2 className="text-xl font-semibold">{t('Onboarding progress')}</h2>
       <p className="mt-1 text-sm text-slate-600">{onboarding[0].finished} of {onboarding[0].total} journeys signed off
         {onboarding[0].median !== null ? ` · Median ${Number(onboarding[0].median).toFixed(1)} days from assignment to sign-off` : ''}</p>
@@ -84,7 +89,7 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
         </form>}
       {tasks.length > 0 && <ul className="mt-4 divide-y divide-slate-100">{tasks.map(task => <li className="py-3" key={task.id}>
         <p className="font-medium">{task.shift ? `${t('Shift {n}', {n:task.shift})} · ` : ''}{task.shift ? t(task.title) : task.title}</p>
-        <p className="text-sm text-slate-600">{t(task.status === 'complete' ? 'Signed off' : task.status === 'ready' ? 'Awaiting sign-off' : 'To do')}{task.shift && task.store_id ? ` · ${names.get(task.store_id) ?? 'Archived location'}` : ''}{task.finding_id ? ` · OAKER action #${task.finding_id} · ${task.finding_title}` : ''}</p>
+        <p className="text-sm text-slate-600">{t(task.status === 'complete' ? 'Signed off' : task.status === 'ready' ? 'Awaiting sign-off' : 'To do')}{task.shift && task.store_id ? ` · ${names.get(task.store_id) ?? 'Archived location'}` : ''}{task.finding_id ? ` · ${company.oaker} action #${task.finding_id} · ${task.finding_title}` : ''}</p>
         {task.status === 'complete' ? task.evidence && <p className="mt-1 whitespace-pre-wrap text-sm">{task.evidence}</p> :
           task.lesson_key && !task.quiz_passed_at ? <p className="mt-1 text-sm text-violet-800">Awaiting employee knowledge check</p> :
           <form action={updateShiftTask} className="hr-form">
@@ -103,10 +108,10 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
           <div><button className="hr-button">Save skill</button></div>
         </form>
       </details>
-      {canLink && <details className="mt-3" open={Boolean(linkedFinding)}><summary className="cursor-pointer font-semibold text-violet-800">Link coaching to an OAKER finding</summary>
-        {!findings.length ? <p className="mt-2 text-sm text-slate-600">No OAKER actions available for this employee’s locations.</p> :
+      {canLink && <details className="mt-3" open={Boolean(linkedFinding)}><summary className="cursor-pointer font-semibold text-violet-800">Link coaching to a finding in {company.oaker}</summary>
+        {!findings.length ? <p className="mt-2 text-sm text-slate-600">No {company.oaker} actions available for this employee’s locations.</p> :
           <form action={assignOakerCoaching} className="hr-form"><input type="hidden" name="person" value={person.id}/>
-            <label>OAKER action<select name="finding" defaultValue={linkedFinding?.id ?? findings[0]?.id} required>{findings.map(f=><option key={f.id} value={f.id}>#{f.id} · {f.store_name} · {f.title}</option>)}</select></label>
+            <label>{company.oaker} action<select name="finding" defaultValue={linkedFinding?.id ?? findings[0]?.id} required>{findings.map(f=><option key={f.id} value={f.id}>#{f.id} · {f.store_name} · {f.title}</option>)}</select></label>
             <label>Coaching or refresher task<input name="title" maxLength={160} required /></label>
             <div><button className="hr-button">Assign coaching</button></div>
           </form>}
@@ -138,3 +143,4 @@ export default async function SkillsPage({ searchParams }: { searchParams: { loc
     </section>
   </StaffInputShell>;
 }
+

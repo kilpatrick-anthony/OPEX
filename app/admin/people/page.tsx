@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { HrNavigation } from '@/components/HrNavigation';
@@ -9,7 +10,10 @@ import { changeHrAccess } from './actions';
 import '@/app/hr/hr.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'People & Access | OAKBERRY Internal' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'People & Access' + ' | ' + company.name };
+}
 
 type Account = { id: number; name: string; email: string; role: string; portalaccess: string; isactive: boolean; person_id: number | null };
 type DirectoryPerson = HrPerson & { email: string | null; role: string | null; portalaccess: string | null; login_active: boolean | null; lead_stores: string[] };
@@ -51,6 +55,7 @@ function accessLabel(person: DirectoryPerson) {
 export default async function PeoplePage({ searchParams }: {
   searchParams: { q?: string; location?: string; archived?: string; edit?: string; add?: string; review?: string; saved?: string; error?: string };
 }) {
+  const { company } = await getCompany();
   const actor = await getHrActor();
   if (!actor?.isAdmin) redirect('/portal');
   const query = typeof searchParams.q === 'string' ? searchParams.q.trim().slice(0, 100) : '';
@@ -97,7 +102,7 @@ export default async function PeoplePage({ searchParams }: {
           <Link className="hr-link" href="/admin">Stores &amp; Field Team</Link>
           <Link className="hr-link" href="/admin/people" aria-current={!reviewing ? 'page' : undefined}>People &amp; Access</Link>
           <Link className="hr-link" href="/admin/people?review=1" aria-current={reviewing ? 'page' : undefined}>Review HR grants</Link>
-          <Link className="hr-link" href="/admin/people/ideas-notifications">Berry Good Ideas notifications</Link>
+          <Link className="hr-link" href="/admin/people/ideas-notifications">{company.ideas} notifications</Link>
         </nav>
         <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-7 text-white sm:px-9">
           <h1 className="text-3xl font-semibold">{reviewing ? 'Review HR grants' : 'People & Access'}</h1>
@@ -156,3 +161,4 @@ export default async function PeoplePage({ searchParams }: {
     </div>
   );
 }
+

@@ -165,7 +165,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   ],
   ideas: [
     { title: 'Suggest an improvement', steps: [
-      'Open Berry Good Ideas and give your suggestion a short title.',
+      'Open the staff ideas form and give your suggestion a short title.',
       'Describe what you would change and how it would help. Add an email address if you want someone to follow up, then submit.',
     ] },
   ],
@@ -221,7 +221,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   platforms: [
     { title: 'Return to the platform chooser', steps: [
       'Choose All Platforms from the HR dashboard or More menu. Select the platform you want to open.',
-      'Use the OAKBERRY platform switcher in the header to move between platforms available to your account.',
+      'Use the workspace switcher in the header to move between platforms available to your account.',
     ] },
   ],
 };
@@ -231,7 +231,7 @@ export const manageOnboardingHelp: HrHelpTopic = {
   steps: [
     'In Skills & Onboarding, choose an employee you manage. Select the Team Member or Lead pack and the location, then choose Assign onboarding pack.',
     'The employee works through the lessons and knowledge checks in My Week. Confirm the practical task and choose Sign off when they have demonstrated the skill.',
-    'Use Record a skill sign-off for an individual skill, or Link coaching to an OAKER finding if the relevant action is available to you.',
+    'Use Record a skill sign-off for an individual skill, or link coaching to a standards finding if the relevant action is available to you.',
   ],
 };
 
@@ -258,9 +258,9 @@ export const editorHelp: Partial<Record<HrDestinationKey, HrHelpTopic>> = {
   },
 };
 
-export function accessibleHelp(role: string, actor: HrActor | null) {
+export function accessibleHelp(role: string, actor: HrActor | null, ideas?: string) {
   const canEditStaffTools = role === 'director' || role === 'super_admin';
-  return hrDestinations(role, actor).flatMap((destination) => {
+  return hrDestinations(role, actor, ideas).flatMap((destination) => {
     if (destination.key === 'dashboard' || destination.key === 'help') return [];
     const topics = [...hrHelp[destination.key]];
     if (destination.key === 'skills' && (actor?.isDirector || actor?.stores.length)) topics.push(manageOnboardingHelp);
@@ -269,3 +269,4 @@ export function accessibleHelp(role: string, actor: HrActor | null) {
     return topics.map(topic => ({ ...topic, destination }));
   });
 }
+

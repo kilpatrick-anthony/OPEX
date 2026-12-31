@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getInternalUser } from '@/lib/internalUser';
@@ -6,9 +7,13 @@ import { StaffInputShell } from '@/app/staff/shell';
 import { saveIdeaRecipients } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Berry Good Ideas Notifications | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: company.ideas + ' Notifications' + ' | ' + company.name };
+}
 
 export default async function IdeaNotifications({ searchParams }: { searchParams: { result?: string } }) {
+  const { company } = await getCompany();
   const user = await getInternalUser();
   if (user?.role !== 'super_admin') redirect('/portal');
   const sql = await staffInputDatabase();
@@ -20,7 +25,7 @@ export default async function IdeaNotifications({ searchParams }: { searchParams
   const all = !settings || settings.recipient_ids === null;
   const selected = new Set<number>(settings?.recipient_ids ?? accounts.filter((account) => account.role==='director').map((account) => account.id));
 
-  return <StaffInputShell title="Berry Good Ideas Notifications" description="Choose which eligible accounts get an email when a new idea arrives.">
+  return <StaffInputShell customTitle title={company.ideas + ' Notifications'} description="Choose which eligible accounts get an email when a new idea arrives.">
     <nav className="flex flex-wrap gap-4 text-sm">
       <Link href="/admin/people" className="hr-link">People &amp; Access</Link>
       <Link href="/staff/ideas/inbox" className="hr-link">Ideas Inbox</Link>
@@ -48,3 +53,4 @@ export default async function IdeaNotifications({ searchParams }: { searchParams
     </form>
   </StaffInputShell>;
 }
+

@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -7,16 +8,20 @@ import { accessibleHelp } from '@/lib/hrHelp';
 import { getHrText } from '@/lib/hrLocaleServer';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'HR Help | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: company.hr + ' Help' + ' | ' + company.name };
+}
 
 export default async function HrHelpPage({ searchParams }: { searchParams: { q?: string } }) {
+  const { company } = await getCompany();
   const user = await getInternalUser();
   if (!user) redirect('/login');
   const actor = await getHrActor();
   const t = getHrText();
   const query = typeof searchParams.q === 'string' ? searchParams.q.trim().slice(0,120) : '';
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const guides = accessibleHelp(user.role, actor).filter(({ destination, title, steps }) => {
+  const guides = accessibleHelp(user.role, actor, company.ideas).filter(({ destination, title, steps }) => {
     const haystack = [destination.label, t(destination.label), title, ...steps].join(' ').toLowerCase();
     return terms.every(term => haystack.includes(term));
   });
@@ -41,3 +46,4 @@ export default async function HrHelpPage({ searchParams }: { searchParams: { q?:
     </div>
   </StaffInputShell>;
 }
+

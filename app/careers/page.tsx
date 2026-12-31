@@ -14,7 +14,7 @@ export default async function Careers({ searchParams }: { searchParams: { embed?
   const visible = searchParams.job ? roles.filter(role => role.id === searchParams.job) : roles;
   return <main className="min-h-screen bg-white px-4 py-6 text-slate-800">
     <div className="mx-auto max-w-3xl space-y-5">
-      {!embedded && <div className="brand-bar rounded-xl p-4 font-bold">{company.name === 'OAKBERRY' ? <a href="https://oakberry.ie/careers">OAKBERRY IRELAND</a> : company.name}</div>}
+      {!embedded && <div className="brand-bar rounded-xl p-4 font-bold">{company.website ? <a href={company.website === 'https://oakberry.ie' ? company.website + '/careers' : company.website}>{company.name}</a> : company.name}</div>}
       <h1 className="text-3xl font-semibold tracking-tight text-violet-950">Open positions</h1>
       {!visible.length && <p>{searchParams.job ? 'This position is unavailable.' : 'No positions currently available.'}</p>}
       {visible.map(role => <article key={role.id} className="space-y-3 rounded-xl border border-violet-200 p-5 [overflow-wrap:anywhere]">
@@ -32,3 +32,4 @@ export default async function Careers({ searchParams }: { searchParams: { embed?
     </div>
   </main>;
 }
+

@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -13,9 +14,13 @@ import { submitOnboardingQuiz, updateShiftTask } from '@/app/hr/skills/actions';
 import { acknowledgeNotice, archiveNotice, publishNotice } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'My Week | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'My Week' + ' | ' + company.name };
+}
 
 export default async function MyWeek({ searchParams }: { searchParams: { result?: string; task?: string } }) {
+  const { company } = await getCompany();
   const locale = getHrLocale();
   const t = getHrText(locale);
   const ctx = await getDevelopmentActor();
@@ -51,7 +56,7 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
       <nav className="flex flex-wrap gap-4 text-sm">
         {person && <Link href="/hr/roster" className="hr-link">{t('Roster & time clock')}</Link>}
         {person && <Link href="/hr" className="hr-link">{t('My HR overview')}</Link>}
-        <Link href="/staff/ideas" className="hr-link">{t('Berry Good Ideas')}</Link>
+        <Link href="/staff/ideas" className="hr-link">{company.ideas}</Link>
       </nav>
       {searchParams.result && <p role="status" className="rounded-xl bg-white p-3 text-sm">{t(({ saved: 'Changes saved.', 'quiz-retry': 'Try again after reviewing the lesson.', 'quiz-passed': 'Knowledge check passed. Practise with your trainer, then request sign-off.' }[searchParams.result] ?? 'The change could not be saved.'))}</p>}
       <div className="grid grid-cols-3 gap-2">
@@ -131,3 +136,4 @@ export default async function MyWeek({ searchParams }: { searchParams: { result?
     </StaffInputShell>
   );
 }
+

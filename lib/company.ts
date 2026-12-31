@@ -5,6 +5,8 @@ export const defaults = {
   opex: 'OPEX',
   hr: 'HR',
   oaker: 'OAKER Experience',
+  ideas: 'Berry Good Ideas',
+  website: 'https://oakberry.ie',
 };
 
 export type Company = typeof defaults;
@@ -12,11 +14,21 @@ export type Company = typeof defaults;
 export function parseCompany(input: Partial<Company>): Company | null {
   if (!input || typeof input !== 'object') return null;
   const clean = { ...defaults };
+  // Older exports have no staff ideas label or public link.
+  const legacyOak = input.name === defaults.name && input.logo === defaults.logo;
+  input = { ideas: legacyOak ? defaults.ideas : 'Team Ideas', website: legacyOak ? defaults.website : '', ...input };
   for (const key of Object.keys(defaults) as (keyof Company)[]) {
     if (typeof input[key] !== 'string') return null;
     const value = input[key].trim();
-    if (/[\x00-\x1f]/.test(value) || (!value && key !== 'logo')) return null;
-    if (key === 'colour') {
+    if (/[\x00-\x1f]/.test(value) || (!value && key !== 'logo' && key !== 'website')) return null;
+    if (key === 'website') {
+      if (value) {
+        try {
+          const url = new URL(value);
+          if (!value.startsWith('https://') || url.username || url.password || value.length > 1024) return null;
+        } catch { return null; }
+      }
+    } else if (key === 'colour') {
       if (!/^#[a-f0-9]{6}$/i.test(value)) return null;
     } else if (key === 'logo') {
       if (value.startsWith('data:image/png;base64,')) {
@@ -45,7 +57,7 @@ export function portalOrigin(value: string) {
 }
 
 export const clientDefaults: Company = {
-  name: 'Company', colour: '#275454', logo: '', opex: 'Expenses', hr: 'People', oaker: 'Standards',
+  name: 'Company', colour: '#275454', logo: '', opex: 'Expenses', hr: 'People', oaker: 'Standards', ideas: 'Team Ideas', website: '',
 };
 
 export function setupLocations(input: string) {
@@ -106,4 +118,5 @@ export function comparePortal(
     enabled,
   };
 }
+
 

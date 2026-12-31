@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -10,7 +11,10 @@ import { formId, isDate } from '@/lib/peopleDevelopmentDb';
 import { saveAttendance, voidAttendance } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Attendance & Sick Leave | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Attendance & Sick Leave' + ' | ' + company.name };
+}
 const money = (value: number) => value.toLocaleString('en-IE', { style: 'currency', currency: 'EUR' });
 
 function EntryForm({ people, date, kind, entry }: { people: HrPerson[]; date: string; kind: AttendanceEntry['kind']; entry?: AttendanceEntry }) {
@@ -129,3 +133,4 @@ export default async function AttendancePage({ searchParams }: { searchParams: {
     </section>
   </StaffInputShell>;
 }
+

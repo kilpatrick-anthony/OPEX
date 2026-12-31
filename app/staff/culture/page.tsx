@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -6,7 +7,10 @@ import { developmentDatabase, getDevelopmentActor } from '@/lib/peopleDevelopmen
 import { dublinDate } from '@/lib/hrTypes';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Workplace Culture Surveys | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Workplace Culture Surveys' + ' | ' + company.name };
+}
 
 export default async function CultureSurveys() {
   const locale = getHrLocale();
@@ -18,7 +22,7 @@ export default async function CultureSurveys() {
   const surveys = ctx.eligible ? await sql`SELECT s.id,s.title,s.intro,s.closes::text AS closes, p.account_id IS NOT NULL AS completed
     FROM hr_culture_surveys s LEFT JOIN hr_culture_participation p ON p.survey_id=s.id AND p.account_id=${ctx.user.id}
     WHERE s.published AND NOT s.closed AND ${today}::date BETWEEN s.opens AND s.closes ORDER BY s.closes` : [];
-  return <StaffInputShell title="Workplace Surveys" description="Share your experience and help improve working life at OAKBERRY.">
+  return <StaffInputShell title="Workplace Surveys" description="Share your experience and help improve working life at {company}.">
     <nav className="flex flex-wrap gap-4 text-sm"><Link className="hr-link" href="/staff/my-week">{t('My Week')}</Link>
       {ctx.eligible && <Link className="hr-link" href="/staff/culture/updates">{t('You Said, We Did')}</Link>}
       {ctx.editor && <Link className="hr-link" href="/staff/culture/manage">{t('Manage Surveys & Reports')}</Link>}</nav>
@@ -31,3 +35,4 @@ export default async function CultureSurveys() {
     </section>)}
   </StaffInputShell>;
 }
+

@@ -23,7 +23,7 @@ const sections = {
   surveys: { label: 'Workplace Surveys', area: 'voice' },
   pulse: { label: 'Team Pulse', area: 'voice' },
   feedback: { label: 'Anonymous Feedback', area: 'voice' },
-  ideas: { label: 'Berry Good Ideas', area: 'voice' },
+  ideas: { label: 'Team Ideas', area: 'voice' },
   updates: { label: 'You Said, We Did', area: 'voice' },
   surveyManagement: { label: 'Manage Surveys & Reports', area: 'management' },
   questionBank: { label: 'Culture Survey Question Bank', area: 'management' },
@@ -55,7 +55,7 @@ function destination(key: HrDestinationKey, href: string, primary = false, exact
   return { key, href, ...sections[key], primary, exact };
 }
 
-export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'isAdmin'|'personId'|'stores'> | null) {
+export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'isAdmin'|'personId'|'stores'> | null, ideas = 'Team Ideas') {
   const overview = Boolean(actor && (actor.isDirector || actor.stores.length));
   const canReview = role === 'director' || role === 'super_admin';
   const items = [destination('week','/staff/my-week',true)];
@@ -94,7 +94,7 @@ export function hrDestinations(role: string, actor: Pick<HrActor,'isDirector'|'i
   items.push(
     destination('surveys','/staff/culture'),
     destination('feedback','/staff/feedback'),
-    destination('ideas','/staff/ideas'),
+    { ...destination('ideas','/staff/ideas'), label: ideas },
   );
 
   if (role !== 'manager') items.push(destination('updates','/staff/culture/updates'));
@@ -120,3 +120,4 @@ export function hrLandingView(query: {
       query.person || query.location || query.archived || query.error || query.saved || query.profile) return 'people';
   return 'dashboard';
 }
+

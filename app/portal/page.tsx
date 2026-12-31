@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
-import { Icon, MobileDock, shortcuts, useModules, useWorkspaces, Wordmark } from '@/components/Workspace';
+import { Icon, MobileDock, shortcuts, useCompany, useModules, useWorkspaces, Wordmark } from '@/components/Workspace';
 
 const colours = {
   opex:'bg-sky-100 text-sky-800', hr:'bg-violet-100 text-violet-800', oaker:'bg-emerald-100 text-emerald-800',
@@ -13,6 +13,7 @@ const colours = {
 export default function PortalPage() {
   const router = useRouter();
   const {user, isLoading, logout} = useCurrentUser();
+  const company = useCompany();
   const areas = useWorkspaces();
   const people=useModules().includes('hr');
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function PortalPage() {
       {!areas.length && !people && <p className="mt-4">Contact your administrator for workspace access.</p>}
       {people && <nav aria-label="Staff tools" className="mt-8 hidden flex-wrap gap-3 md:flex">
         {shortcuts.map(([name,href]) => <Link className="workspace-card flex items-center gap-3 px-5 py-3" key={href} href={href}>
-          <Icon name={name}/>{name === 'Feedback' ? 'Anonymous feedback' : name === 'Ideas' ? 'Berry Good Ideas' : name}
+          <Icon name={name}/>{name === 'Feedback' ? 'Anonymous feedback' : name === 'Ideas' ? company.ideas : name}
         </Link>)}
       </nav>}
       {user.role === 'super_admin' && <Link className="mr-5 mt-6 inline-block py-3 text-sm underline" href="/admin">Manage access</Link>}
@@ -55,3 +56,4 @@ export default function PortalPage() {
     <MobileDock/>
   </div>;
 }
+

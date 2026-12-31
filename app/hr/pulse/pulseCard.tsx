@@ -1,3 +1,5 @@
+import { staffPrompt } from '@/lib/staffBrand';
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { getHrText } from '@/lib/hrLocaleServer';
 import { getMyPulse, getPulseReport } from '@/lib/hrPulseDb';
@@ -5,8 +7,9 @@ import { pulseChoices, pulseAlert, pulseDateOffset } from '@/lib/hrPulse';
 import type { HrActor } from '@/lib/hrAccess';
 import { submitPulse } from './actions';
 
-export function PulseCard({ pulse }: { pulse: Awaited<ReturnType<typeof getMyPulse>> }) {
+export async function PulseCard({ pulse }: { pulse: Awaited<ReturnType<typeof getMyPulse>> }) {
   if (!pulse) return null;
+  const {company} = await getCompany();
   const t = getHrText();
   return <section className="mb-5 rounded-2xl border border-violet-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="pulse-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -17,7 +20,7 @@ export function PulseCard({ pulse }: { pulse: Awaited<ReturnType<typeof getMyPul
       <form className="mt-3" action={submitPulse}>
         <input type="hidden" name="week" value={pulse.week_start}/>
         <fieldset>
-          <legend className="text-lg font-semibold text-slate-900">{t(pulse.question)}</legend>
+          <legend className="text-lg font-semibold text-slate-900">{staffPrompt(pulse.question, company.name, t)}</legend>
           <div className="mt-3 grid grid-cols-5 gap-1 sm:gap-3">
             {pulseChoices.map(choice => <button key={choice.score} name="score" value={choice.score} type="submit"
               className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-2 text-center hover:border-violet-400 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-700">
@@ -59,3 +62,4 @@ export async function PulseDashboard({ actor }: { actor: HrActor }) {
     </Link>}
   </>;
 }
+

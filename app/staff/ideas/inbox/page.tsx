@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getInternalUser } from '@/lib/internalUser';
@@ -6,9 +7,13 @@ import { changeIdeaStatus } from '@/app/staff/actions';
 import { StaffInputShell } from '@/app/staff/shell';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Berry Good Ideas Inbox | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: company.ideas + ' Inbox' + ' | ' + company.name };
+}
 
 export default async function IdeasInbox({ searchParams }: { searchParams: { status?: string; page?: string } }) {
+  const { company } = await getCompany();
   const user = await getInternalUser();
   if (!user) redirect('/login?next=ideasInbox');
   if (!['director','super_admin'].includes(user.role)) redirect('/portal');
@@ -22,7 +27,7 @@ export default async function IdeasInbox({ searchParams }: { searchParams: { sta
   ` as Array<{ id: string; title: string; idea: string; benefit: string; contact: string | null; submitted_on: string; status: IdeaStatus }>;
   const pageUrl = (p: number) => `/staff/ideas/inbox?status=${filter}&page=${p}`;
   return (
-    <StaffInputShell title="Berry Good Ideas Inbox" description="Review suggestions and track what moves forward.">
+    <StaffInputShell customTitle title={company.ideas + ' Inbox'} description="Review suggestions and track what moves forward.">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form className="flex items-end gap-3 text-sm" action="/staff/ideas/inbox">
           <label className="grid gap-1">Status
@@ -66,3 +71,4 @@ export default async function IdeasInbox({ searchParams }: { searchParams: { sta
     </StaffInputShell>
   );
 }
+

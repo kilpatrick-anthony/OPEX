@@ -18,7 +18,6 @@ import { getCompany } from '@/lib/companyServer';
 export async function HrDashboard({ role, actor }: { role: string; actor: HrActor }) {
   const locale = getHrLocale();
   const t = getHrText(locale);
-  const tiles = hrDestinations(role, actor).filter((item) => item.key !== 'dashboard');
   const [{company}, personal, workforce, queue, notices, training, tasks] = await Promise.all([
     getCompany(),
     getMyHrOverview(),
@@ -28,6 +27,7 @@ export async function HrDashboard({ role, actor }: { role: string; actor: HrActo
     assignments(actor, true),
     taskCounts(actor),
   ]);
+  const tiles = hrDestinations(role, actor, company.ideas).filter((item) => item.key !== 'dashboard');
   const unread = queue.updates.length + notices.length;
   const required = notices.filter(n => n.required).length;
   return <div className="min-h-screen bg-slate-50 text-slate-950">
@@ -288,3 +288,4 @@ function Metric({ label, value, detail, href }: { label: string; value: string; 
   return href ? <Link className={style + ' hover:border-violet-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600'} href={href}>{contents}</Link> :
     <div className={style}>{contents}</div>;
 }
+

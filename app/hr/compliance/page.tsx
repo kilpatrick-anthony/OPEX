@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -9,7 +10,10 @@ import { formId } from '@/lib/peopleDevelopmentDb';
 import { saveComplianceFollowup } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Monday Compliance | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Monday Compliance' + ' | ' + company.name };
+}
 
 export default async function CompliancePage({ searchParams }: { searchParams: { location?: string; test?: string; result?: string } }) {
   const actor = await getHrActor();
@@ -104,3 +108,4 @@ export default async function CompliancePage({ searchParams }: { searchParams: {
     </section>)}
   </StaffInputShell>;
 }
+

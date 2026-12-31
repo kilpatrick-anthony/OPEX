@@ -1,3 +1,5 @@
+import { staffPrompt } from '@/lib/staffBrand';
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -8,7 +10,10 @@ import { PulseCard } from './pulseCard';
 import { updatePulseSettings } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Team Pulse | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Team Pulse' + ' | ' + company.name };
+}
 
 function Result({ metric, alert }: { metric: PulseMetric | null; alert: string | null }) {
   if (!metric) return <p className="text-sm text-slate-500">Insufficient responses for reporting</p>;
@@ -21,6 +26,7 @@ function Result({ metric, alert }: { metric: PulseMetric | null; alert: string |
 }
 
 export default async function TeamPulse({ searchParams }: { searchParams: { weeks?: string; result?: string } }) {
+  const { company } = await getCompany();
   const actor = await getHrActor();
   if (!actor) redirect('/portal');
   const weeks = searchParams.weeks==='4' ? 4 : searchParams.weeks==='8' ? 8 : 12;
@@ -51,7 +57,7 @@ export default async function TeamPulse({ searchParams }: { searchParams: { week
         const same=previous?.question===week.question && previous.weekStart===pulseDateOffset(week.weekStart,-7);
         return <article key={week.weekStart} className="rounded-xl border border-slate-200 p-4">
           <h3 className="font-semibold text-slate-900">Week of {week.weekStart.split('-').reverse().join('/')}</h3>
-          <p className="mb-3 text-sm text-slate-600">{week.question}</p>
+          <p className="mb-3 text-sm text-slate-600">{staffPrompt(week.question, company.name)}</p>
           {actor.isDirector && <div className="mb-3 rounded-lg bg-violet-50 p-3">
             <h4 className="mb-1 text-sm font-semibold text-violet-900">Company-wide</h4>
             <Result metric={week.company} alert={pulseAlert(week.company,previous?.company ?? null,same)}/>
@@ -68,9 +74,10 @@ export default async function TeamPulse({ searchParams }: { searchParams: { week
       <p className="mt-2 text-sm text-slate-600">A new check opens each Monday. Changes apply to the next unopened week. Keep the same question for the clearest morale trend, or enter up to twelve questions to rotate automatically.</p>
       <form action={updatePulseSettings} className="hr-form">
         <label className="hr-check sm:col-span-2"><input type="checkbox" name="enabled" defaultChecked={settings.enabled}/> Enable recurring weekly pulse checks</label>
-        <label className="sm:col-span-2">Questions (one per line)<textarea name="questions" defaultValue={settings.questions.join('\n')} rows={4} required maxLength={2891}/></label>
+        <label className="sm:col-span-2">Questions (one per line)<textarea name="questions" defaultValue={settings.questions.map(question => staffPrompt(question, company.name)).join('\n')} rows={4} required maxLength={2891}/></label>
         <div><button className="hr-button" type="submit">Save schedule</button></div>
       </form>
     </section>}
   </StaffInputShell>;
 }
+

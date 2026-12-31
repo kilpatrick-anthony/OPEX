@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { getHrText } from '@/lib/hrLocaleServer';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
@@ -7,7 +8,10 @@ import { submitFeedback } from '@/app/staff/actions';
 import { StaffInputShell, SubmitMessage } from '@/app/staff/shell';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Anonymous Staff Feedback | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Anonymous Staff Feedback' + ' | ' + company.name };
+}
 
 export default async function AnonymousFeedbackPage({ searchParams }: { searchParams: { sent?: string; error?: string } }) {
   const t = getHrText();
@@ -32,3 +36,4 @@ export default async function AnonymousFeedbackPage({ searchParams }: { searchPa
     </StaffInputShell>
   );
 }
+

@@ -64,7 +64,9 @@ export function CreateCompany({
   async function next() {
     setError('');
     if (!origin || !kit.brand)
-      return setError('Enter a company name and an HTTPS portal address without a path.');
+      return setError(
+        'Check the company and ideas names, optional HTTPS website and HTTPS portal address without a path.',
+      );
     if (step === 1) {
       const modules = parseModules(new FormData(form.current!).getAll('module'));
       if (!modules) return setError('Select at least one workspace.');
@@ -169,6 +171,24 @@ export function CreateCompany({
               />
             </label>
             <label className="sm:col-span-2">
+              Staff ideas name
+              <input
+                required
+                maxLength={40}
+                value={brand.ideas}
+                onChange={(e) => setBrand({ ...brand, ideas: e.target.value })}
+              />
+            </label>
+            <label className="sm:col-span-2">
+              Public website (optional HTTPS link)
+              <input
+                type="url"
+                maxLength={1024}
+                value={brand.website}
+                onChange={(e) => setBrand({ ...brand, website: e.target.value })}
+              />
+            </label>
+            <label className="sm:col-span-2">
               Portal address
               <input
                 required
@@ -251,6 +271,8 @@ export function CreateCompany({
           <div className="space-y-3 break-words">
             <h2 className="font-bold text-lg">{brand.name}</h2>
             <p>{origin}</p>
+            {brand.website && <p>Website · {brand.website}</p>}
+            {selected.includes('hr') && <p>Staff ideas · {brand.ideas}</p>}
             <p>{selected.map((k) => brand[k]).join(' · ')}</p>
             <p>
               {name} · {email}

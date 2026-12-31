@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useModules } from '@/components/Workspace';
+import { useModules, useCompany } from '@/components/Workspace';
 import { Navbar } from '@/components/Navbar';
 import { Card } from '@/components/ui/card';
 import { formatCurrency, readJsonSafely } from '@/lib/utils';
@@ -32,8 +32,9 @@ type AccountEditor = {
 };
 
 export default function AdminPage() {
+  const company=useCompany();
   const modules=useModules();
-  const options=PORTAL_OPTIONS.filter(o=>modules.includes(o.key==='recruitment'?'hr':o.key));
+  const options=PORTAL_OPTIONS.filter(o=>modules.includes(o.key==='recruitment'?'hr':o.key)).map(o=>o.key==='recruitment'?o:{...o,label:company[o.key]});
   const initialAccess=modules.filter(key=>key!=='hr');
   const newAccess:PortalKey[]=initialAccess.length ? initialAccess : ['hr'];
   const [section, setSection] = useState<'stores' | 'field'>('stores');
@@ -603,7 +604,7 @@ export default function AdminPage() {
                             type="button"
                             onClick={() => saveStoreQuestionBankAccess(store.id, store.managerUserId!, !store.managerCanManageOakerQuestions)}
                             disabled={accessSavingId === store.managerUserId}
-                            title="Allow this login to add, edit, archive, weight, and pin OAKER question bank items"
+                            title="Allow this login to add, edit, archive, weight, and pin question bank items"
                             className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                               store.managerCanManageOakerQuestions
                                 ? 'border-violet-200 bg-violet-50 text-violet-700'
@@ -777,7 +778,7 @@ export default function AdminPage() {
                           type="button"
                           onClick={() => saveUserQuestionBankAccess(user.id, !user.canManageOakerQuestions)}
                           disabled={accessSavingId === user.id}
-                          title="Allow this user to add, edit, archive, weight, and pin OAKER question bank items"
+                          title="Allow this user to add, edit, archive, weight, and pin question bank items"
                           className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                             user.canManageOakerQuestions
                               ? 'border-violet-200 bg-violet-50 text-violet-700'
@@ -793,14 +794,14 @@ export default function AdminPage() {
                           type="button"
                           onClick={() => saveOfficialCheckerAccess(user.id, !user.isOfficialOakerChecker)}
                           disabled={accessSavingId === user.id}
-                          title="Checks submitted by this account will be recorded as official OAKER checks"
+                          title="Checks submitted by this account will be recorded as official checks"
                           className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                             user.isOfficialOakerChecker
                               ? 'border-amber-200 bg-amber-50 text-amber-800'
                               : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600'
                           } disabled:opacity-60`}
                         >
-                          <span>Official OAKER Checker</span>
+                          <span>Official {company.oaker} Checker</span>
                           <span className={`text-[10px] uppercase tracking-wide ${user.isOfficialOakerChecker ? 'text-amber-700' : 'text-slate-300'}`}>
                             {user.isOfficialOakerChecker ? 'On' : 'Off'}
                           </span>
@@ -992,8 +993,8 @@ export default function AdminPage() {
             <p className="mt-2 text-sm text-slate-500">
               Are you sure you want to archive <span className="font-semibold text-slate-700">{confirmDelete.name}</span>?
               {confirmDelete.type === 'store'
-                ? ' It will no longer appear for new activity and its store login will be disabled. Historical OPEX submissions and OAKER checks will remain available.'
-                : ' Their login will be disabled and they will no longer appear in administration. Historical OPEX submissions and OAKER checks will remain available.'}
+                ? ' It will no longer appear for new activity and its store login will be disabled. Historical expense submissions and standards checks will remain available.'
+                : ' Their login will be disabled and they will no longer appear in administration. Historical expense submissions and standards checks will remain available.'}
             </p>
             {saveError && <p className="mt-2 text-xs text-rose-600">{saveError}</p>}
             <div className="mt-5 flex justify-end gap-3">
@@ -1012,3 +1013,4 @@ export default function AdminPage() {
     </div>
   );
 }
+

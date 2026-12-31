@@ -10,6 +10,8 @@ const labels: Record<keyof Company, string> = {
   opex: 'Expenses',
   hr: 'People',
   oaker: 'Standards',
+  ideas: 'Staff ideas name',
+  website: 'Public website (optional HTTPS link)',
 };
 export function BrandEditor({
   initial,
@@ -72,7 +74,10 @@ export function BrandEditor({
       </div>
       <details>
         <summary className="cursor-pointer font-semibold">Import or export branding</summary>
-        <p className="my-2 text-sm">Transfer the name, logo, colour and workspace labels between portals.</p>
+        <p className="my-2 text-sm">
+          Transfer the name, logo, colour and workspace labels, staff ideas name and public website between
+          portals.
+        </p>
         <input
           aria-label="Import branding"
           type="file"
@@ -112,9 +117,9 @@ export function BrandEditor({
                     ? 'hidden'
                     : 'text'
               }
-              required={key !== 'logo'}
+              required={key !== 'logo' && key !== 'website'}
               className="h-11 w-full min-w-0 rounded-lg border px-3 font-normal"
-              maxLength={key === 'logo' ? 160000 : 40}
+              maxLength={key === 'logo' ? 160000 : key === 'website' ? 1024 : 40}
               value={values[key]}
               onChange={(e) => setValues({ ...values, [key]: e.target.value })}
             />
