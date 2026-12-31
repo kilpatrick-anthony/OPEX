@@ -1,4 +1,5 @@
 // Run only in the source repository. Never include this migration tool in the new project.
+import { trainingSource } from './independent-lessons.mjs';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, relative, isAbsolute, sep } from 'node:path';
@@ -41,13 +42,70 @@ function change(text, pattern, replacement) {
 
 export function prepare(path, source) {
   if (!eligible(path) || source.includes('\0')) throw Error('Excluded file');
-  let s = source;
+  if (/(?:docs|drive)\.google\.com[^\s'"`]*(?:\/d\/|\/folders\/|[?&]id=)[\w-]{10,}/i.test(source))
+    throw Error('Review embedded document links');
+  let s = trainingSource(path, source);
   if (prompts.has(path))
     s = s
       .replaceAll('Berry Good Ideas', 'Team Ideas')
       .replaceAll('OAKBERRY', '{company}')
       .replaceAll('oakberry-hr-language', 'portal-hr-language');
   switch (path) {
+    case 'lib/hrTypes.ts':
+      s = change(s, /^  \['training', '(?:Food Safety & HACCP Level [12]|Allergen Awareness)'\],\r?\n/gm, '');
+      s = change(s, /^  \['requirement', 'Fit for Work declaration'\],\r?\n/m, '');
+      break;
+    case 'lib/hrWorkforce.ts':
+      s = change(s, "const levelOne = label('Food Safety & HACCP Level 1');", '');
+      s = change(s, / &&\s*!\(record.kind === 'training' && label\(record.title\) === levelOne\)/, '');
+      s = change(
+        s,
+        /const required = coreChecklist\.filter\([^;]+levelOne\)\);/,
+        'const required = coreChecklist;',
+      );
+      if (s.includes('levelOne')) throw Error('Review workforce exemptions');
+      break;
+    case 'app/hr/dashboard.tsx':
+      s = change(
+        s,
+        'employment contract, handbook, identity, fitness to work, HACCP Level 2 and allergens',
+        'employment contract, handbook and identity',
+      );
+      break;
+    case 'app/company/StarterEditor.tsx':
+      s = change(
+        s,
+        /  'Food service': \{[^{}]+\},/,
+        "  General: { training: ['Workplace orientation'], team: 'Team member', lead: 'Team lead' },",
+      );
+      s = change(s, "('Food service')", "('General')").replace('Team or store lead', 'Team lead');
+      break;
+    case 'app/company/ShiftEditor.tsx':
+      s = change(s, 'Food service', 'General workplace');
+      break;
+    case 'app/hr/recruitment/applicants/actions.ts':
+      s = change(
+        s,
+        "import { coreChecklist } from '@/lib/hrTypes';",
+        "import { readStarterPolicy } from '@/lib/starterPolicyServer';\nimport { starterItems } from '@/lib/starterPolicy';",
+      );
+      s = change(
+        s,
+        '    const [, result] = await sql.transaction([',
+        '    const starterChecklist = starterItems((await readStarterPolicy()).policy, title);\n    const [, result] = await sql.transaction([',
+      );
+      s = change(
+        s,
+        'INSERT INTO hr_records(person_id,kind,title,status)',
+        'INSERT INTO hr_records(person_id,kind,title,status,due_date)',
+      );
+      s = change(
+        s,
+        "item.value->>1,'open' FROM employee",
+        "item.value->>1,'open', ${start}::date + (item.value->>2)::integer FROM employee",
+      );
+      s = change(s, 'JSON.stringify(coreChecklist)', 'JSON.stringify(starterChecklist)');
+      break;
     case 'lib/oaker.ts':
       s = change(
         s,
@@ -124,7 +182,7 @@ export function prepare(path, source) {
     }
   }
   if (
-    /oakberry|oakbars?\b|berryoak|berry good ideas|claude\.ai\/artifact|BEGIN [\w ]*PRIVATE KEY|postgres(?:ql)?:\/\/[^\s]+@|version https:\/\/git-lfs/i.test(
+    /\b(?:matcha|bowls?|haccp|allergens?)\b|oakberry|oakbars?\b|berryoak|berry good ideas|claude\.ai\/artifact|BEGIN [\w ]*PRIVATE KEY|postgres(?:ql)?:\/\/[^\s]+@|version https:\/\/git-lfs/i.test(
       s,
     )
   )
