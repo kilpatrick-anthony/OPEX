@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCurrentUser } from '@/lib/userContext';
 import { canAccess, ROLE_LABELS } from '@/lib/mockUsers';
+import { MobileDock, useModules } from './Workspace';
 import { PlatformSwitcher } from '@/components/PlatformSwitcher';
 import { HrLanguagePicker } from '@/components/HrLanguagePicker';
 import { translateHrNavigation, type HrLocale } from '@/lib/hrLocale';
@@ -21,6 +22,7 @@ export type HrNavItem = {
 
 export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false }: { hrItems?: HrNavItem[]; staff?: boolean; hrLocale?: HrLocale; pulsePending?: boolean } = {}) {
   const pathname = usePathname();
+  const expenses = useModules().includes("opex");
   const { user, logout } = useCurrentUser();
   const [unreadCount, setUnreadCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -56,7 +58,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
     let cancelled = false;
 
     async function loadUnread() {
-      if (!user || hrItems) return;
+      if (!user || hrItems || !expenses) return;
       try {
         const response = await fetch('/api/notifications?limit=1', { cache: 'no-store' });
         if (!response.ok) return;
@@ -80,7 +82,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
       cancelled = true;
       window.removeEventListener('notificationsUpdated', handleNotificationsUpdated);
     };
-  }, [user, pathname, hrItems]);
+  }, [user, pathname, hrItems, expenses]);
 
   function handleLogout() {
     logout();
@@ -100,7 +102,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
     ...(user && canAccess(user.role, 'admin') ? [{ href: '/admin', label: 'Admin', show: true }] : []),
   ];
   const primaryLabels = ['Dashboard', 'Approvals', 'Requests', 'Reports'];
-  const navItems: HrNavItem[] = hrItems ?? allNavItems.filter((item) => item.show)
+  const navItems: HrNavItem[] = hrItems ?? allNavItems.filter((item) => item.show && (expenses || ['/admin','/account'].includes(item.href)))
     .map((item) => ({ ...item, primary: primaryLabels.includes(item.label) }));
   const primaryNavItems = navItems.filter((item) => item.primary);
   const moreNavItems = navItems.filter((item) => !item.primary);
@@ -122,7 +124,8 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
   const navLabel = hrItems ? t(staff ? 'Staff navigation' : 'HR navigation') : undefined;
 
   return (
-    <header lang={hrLocale} className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #4a1f60 0%, #6d2f8e 50%, #3a1750 100%)' }}>
+    <>
+    <header lang={hrLocale} className="brand-bar sticky top-0 z-50">
       <div className="h-[2px] w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent)' }} />
 
       {/* ── Top bar ───────────────────────────────────────────────────── */}
@@ -130,11 +133,11 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
         {/* Logo */}
         <PlatformSwitcher current={hrItems ? (staff ? 'staff' : 'hr') : 'opex'} hrLocale={hrLocale} />
         {pulsePending && <Link href="/hr/pulse" className="mx-2 flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/25" aria-label={t('Weekly pulse question available')}>
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-300"/> {t('Team Pulse')}
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-300"/> <span className="hidden sm:inline">{t('Team Pulse')}</span>
         </Link>}
 
         {/* Desktop nav */}
-        <nav aria-label={navLabel} className="hidden md:flex flex-wrap items-center gap-1 text-sm">
+        <nav aria-label={navLabel} className="hidden xl:flex flex-wrap items-center gap-1 text-sm">
           {primaryNavItems.map((item) => {
             const active = isActive(item);
             return (
@@ -205,7 +208,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
 
         {/* Desktop user pill + sign out */}
         {user && (
-          <div className="hidden md:flex items-center gap-2">
+          <div className="hidden xl:flex items-center gap-2">
             <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
               style={{ background: 'rgba(255,255,255,0.25)', border: '1px solid rgba(255,255,255,0.2)' }}>
               {user.name.split(' ').map((n) => n[0]).join('').slice(0, 2)}
@@ -219,12 +222,12 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
         )}
 
         {/* Mobile: hamburger button */}
-        {hrLocale && <div className="ml-auto mr-2 md:ml-2 md:mr-0">
+        {hrLocale && <div className="ml-auto mr-2 xl:ml-2 xl:mr-0">
           <HrLanguagePicker key={hrLocale} locale={hrLocale} />
         </div>}
         <button
           type="button"
-          className="md:hidden flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
+          className="xl:hidden flex shrink-0 h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10 transition-colors"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label={t(menuOpen ? 'Close menu' : 'Open menu')}
           aria-expanded={menuOpen}
@@ -243,7 +246,7 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
 
       {/* ── Mobile drawer ─────────────────────────────────────────────── */}
       {menuOpen && (
-        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto md:hidden border-t border-white/10 pb-4">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto xl:hidden border-t border-white/10 pb-4">
           {/* User info */}
           {user && (
             <div className="flex items-center gap-3 px-5 py-3 border-b border-white/10">
@@ -297,12 +300,14 @@ export function Navbar({ hrItems, staff = false, hrLocale, pulsePending = false 
 
       {/* ── Desktop user strip ────────────────────────────────────────── */}
       {user && (
-        <div className="hidden md:flex container items-center justify-end gap-1.5 py-1 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
+        <div className="hidden xl:flex container items-center justify-end gap-1.5 py-1 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
           <span style={{ color: 'rgba(255,255,255,0.75)' }}>{user.name}</span>
           <span>·</span>
           <span>{user.role === 'store_staff' ? t('Store') : (user.title || ROLE_LABELS[user.role])}</span>
         </div>
       )}
     </header>
+    <MobileDock/>
+    </>
   );
 }

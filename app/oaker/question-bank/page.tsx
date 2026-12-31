@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -97,6 +98,7 @@ function toForm(question: QuestionRecord): QuestionForm {
 }
 
 export default function OakerQuestionBankPage() {
+  const company = useCompany();
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [questions, setQuestions] = useState<QuestionRecord[]>([]);
@@ -243,7 +245,7 @@ export default function OakerQuestionBankPage() {
       const result = (await readJsonSafely(response)) as QuestionPayload | null;
       if (!response.ok) throw new Error(getApiErrorMessage(response, result, 'Failed to update Express list'));
       await loadQuestions();
-      setSuccess(expressPinned ? 'Question pinned for OAKER Express.' : 'Question removed from Express pinned list.');
+      setSuccess(expressPinned ? 'Question pinned for Express.' : 'Question removed from Express pinned list.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update Express list');
     } finally {
@@ -268,7 +270,7 @@ export default function OakerQuestionBankPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <OakerNavbar />
-        <main className="container py-10 text-sm text-slate-500">Loading question bank...</main>
+        <main className="container inspections py-10 text-sm text-slate-500">Loading question bank...</main>
       </div>
     );
   }
@@ -276,13 +278,13 @@ export default function OakerQuestionBankPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OakerNavbar />
-      <main className="container py-6 md:py-10">
+      <main className="container inspections py-6 md:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm uppercase tracking-widest text-emerald-600">OAKER Experience</p>
+            <p className="text-sm uppercase tracking-widest text-emerald-600">{company.oaker}</p>
             <h1 className="mt-1 text-3xl font-semibold text-slate-900">Question Bank</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-500">
-              Active questions feed future OAKER Experience and OAKER Express checks. Submitted checks keep their original wording and weighting.
+              Active questions feed future full and Express checks. Submitted checks keep their original wording and weighting.
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-right shadow-sm">
@@ -373,7 +375,7 @@ export default function OakerQuestionBankPage() {
                   onChange={(event) => setDraft((current) => ({ ...current, expressPinned: event.target.checked }))}
                   className="h-4 w-4 rounded border-slate-300"
                 />
-                Always include in OAKER Express
+                Always include in Express
               </label>
 
               <div className="flex flex-wrap gap-2">
@@ -402,13 +404,13 @@ export default function OakerQuestionBankPage() {
               </label>
             </div>
             <div className="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
-              Full OAKER Experience uses every active question. OAKER Express selects a smaller set from the same active bank using weighting and failure history.
+              A full check uses every active question. Express selects a smaller set from the same active bank using weighting and failure history.
             </div>
           </Card>
         </div>
 
         <div className="mt-8 grid gap-6 xl:grid-cols-2">
-          <Card title="OAKER Express Priority" description="Pinned questions are always considered first for Express checks. The remaining Express questions still come from weighting, failure history, and rotation.">
+          <Card title="Express Priority" description="Pinned questions are always considered first for Express checks. The remaining Express questions still come from weighting, failure history, and rotation.">
             <div className="space-y-3">
               {expressPinnedQuestions.length ? expressPinnedQuestions.map((question) => (
                 <div key={question.id} className="rounded-lg border border-violet-100 bg-violet-50 px-4 py-3">
@@ -429,7 +431,7 @@ export default function OakerQuestionBankPage() {
             </div>
           </Card>
 
-          <Card title="Highest Weighted Active Questions" description="Use this as the shortlist for deciding what should be pinned into OAKER Express.">
+          <Card title="Highest Weighted Active Questions" description="Use this as the shortlist for deciding what should be pinned into Express.">
             <div className="space-y-3">
               {highestWeightedQuestions.map((question) => (
                 <div key={question.id} className="flex items-start justify-between gap-4 rounded-lg border border-slate-100 bg-slate-50 px-4 py-3">

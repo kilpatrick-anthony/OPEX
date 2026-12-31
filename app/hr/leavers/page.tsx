@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -9,7 +10,10 @@ import { formId } from '@/lib/peopleDevelopmentDb';
 import { changeLeaverPlan } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Leaver Checklists | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Leaver Checklists' + ' | ' + company.name };
+}
 
 export default async function LeaversPage({ searchParams }: { searchParams: { person?: string; result?: string } }) {
   const actor = await getHrActor();
@@ -90,3 +94,4 @@ export default async function LeaversPage({ searchParams }: { searchParams: { pe
     </section>
   </StaffInputShell>;
 }
+

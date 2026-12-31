@@ -1,0 +1,110 @@
+import type { ShiftLesson } from './shiftPlan';
+function example(
+  title: string,
+  task: string,
+  text: string,
+  question: string,
+  options: string[],
+  answer: number,
+  local = false,
+): ShiftLesson {
+  return { title, task, text, question, options, answer, local };
+}
+const handover = example(
+  'Team handover',
+  'Lead a handover with your trainer',
+  'Summarise open work, agree a named owner and set a follow-up time for each item.',
+  'What makes a handover actionable?',
+  ['A list of staff', 'An owner and follow-up time for each item', 'A count of finished tasks'],
+  1,
+  true,
+);
+export const retailLessons = [
+  example(
+    'Shop orientation',
+    'Walk the shop floor with a colleague',
+    'Find the service desk, collection point and stockroom. Ask your colleague where visitors should wait for collections.',
+    'How do you confirm the collection point?',
+    ['Ask a colleague on this site', 'Guess from another branch', 'Use the nearest till'],
+    0,
+    true,
+  ),
+  example(
+    'Product lookup',
+    'Find a product in the stock system',
+    'Check the product code, size and colour before checking availability. Confirm the selected branch.',
+    'What identifies the right stock entry?',
+    ['Price alone', 'Product family only', 'Exact variant and branch'],
+    2,
+  ),
+  example(
+    'Customer enquiries',
+    'Practise helping a customer compare products',
+    'Ask what the customer needs, then compare the features listed in the product information.',
+    'What should guide your recommendation?',
+    ['Shelf position', 'Customer needs and verified features', 'Packaging colour'],
+    1,
+  ),
+  example(
+    'Returns',
+    'Walk through a sample return',
+    'Review the current returns procedure with your trainer. Identify which exceptions need approval.',
+    'What should you do with an exception?',
+    ['Use the approval process', 'Promise an immediate refund', 'Ignore the exception'],
+    0,
+  ),
+  example(
+    'Stock count',
+    'Count a small section with a colleague',
+    'Compare the count against the stock list. Recount discrepancies and record unresolved differences.',
+    'What follows a discrepancy?',
+    ['Change the list immediately', 'Skip the item', 'Recount and record the difference'],
+    2,
+    true,
+  ),
+  handover,
+];
+export const officeLessons = [
+  example(
+    'Team orientation',
+    'Locate the team directory and project space',
+    'Find the current project owner and the approved place for project updates. Confirm both with your trainer.',
+    'Where should a project update go?',
+    ['A personal notebook', 'The agreed project space', 'An old project folder'],
+    1,
+    true,
+  ),
+  example(
+    'Work planning',
+    'Plan the next working day',
+    'Review due dates, dependencies and priorities with your supervisor. Flag work that is blocked.',
+    'What should you raise early?',
+    ['A blocked priority', 'A finished task only', 'The colour of your planner'],
+    0,
+  ),
+  example(
+    'Document control',
+    'Prepare a sample document for review',
+    'Use the current template, name the document clearly and send the reviewer a link to the working copy.',
+    'What helps reviewers use the latest version?',
+    ['Multiple attachments', 'An undated printout', 'A link to the working copy'],
+    2,
+  ),
+  example(
+    'Meeting notes',
+    'Write actions from a practice meeting',
+    'Capture decisions and record each action with its owner and due date.',
+    'What should accompany each action?',
+    ['A word count', 'An owner and due date', 'A seating plan'],
+    1,
+  ),
+  example(
+    'Progress reporting',
+    'Write a short project update',
+    'Describe progress, blockers and next steps. Highlight any decision needed from the reader.',
+    'What makes an update useful?',
+    ['Progress, blockers and next steps', 'Only the project title', 'A list of meeting dates'],
+    0,
+  ),
+  handover,
+];

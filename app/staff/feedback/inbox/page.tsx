@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getInternalUser } from '@/lib/internalUser';
@@ -6,9 +7,13 @@ import { changeFeedbackStatus } from '@/app/staff/actions';
 import { StaffInputShell } from '@/app/staff/shell';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Staff Feedback Inbox | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Staff Feedback Inbox' + ' | ' + company.name };
+}
 
 export default async function FeedbackInbox({ searchParams }: { searchParams: { reviewed?: string; page?: string } }) {
+  const { company } = await getCompany();
   const user = await getInternalUser();
   if (!user) redirect('/login?next=feedbackInbox');
   if (!['director','super_admin'].includes(user.role)) redirect('/portal');
@@ -25,7 +30,7 @@ export default async function FeedbackInbox({ searchParams }: { searchParams: { 
       <nav className="flex flex-wrap gap-5 text-sm" aria-label="Feedback inbox">
         <Link className="hr-link" href="/staff/feedback/inbox" aria-current={!reviewed ? 'page' : undefined}>New feedback</Link>
         <Link className="hr-link" href="/staff/feedback/inbox?reviewed=1" aria-current={reviewed ? 'page' : undefined}>Reviewed</Link>
-        <Link className="hr-link" href="/staff/ideas/inbox">Berry Good Ideas inbox</Link>
+        <Link className="hr-link" href="/staff/ideas/inbox">{company.ideas} inbox</Link>
       </nav>
       {!items.length && <p className="hr-panel">No feedback in this view.</p>}
       <ul className="space-y-3">{items.slice(0, 25).map((item) => <li className="hr-panel" key={item.id}>
@@ -43,3 +48,4 @@ export default async function FeedbackInbox({ searchParams }: { searchParams: { 
     </StaffInputShell>
   );
 }
+

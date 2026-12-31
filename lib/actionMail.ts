@@ -1,3 +1,5 @@
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+import { sender } from '@/lib/mailBrand';
 import { actionDatabase } from '@/lib/db';
 import { getTransport } from '@/lib/oakerTransport';
 import { kinds, statuses, type Action } from '@/lib/actionPlan';
@@ -9,6 +11,8 @@ type Notice = Pick<Action, 'id' | 'store' | 'title' | 'kind' | 'status' | 'owner
 // Claim individual deliveries before grouping. Concurrent jobs skip live claims.
 // A timeout or failed SMTP delivery can be retried without resending successful mail.
 export async function dispatchActions(newForStore: number | null = null) {
+  const company=await mailCompany();
+  const origin=portalAddress();
   const sql = await actionDatabase();
   const rows = await sql`
     WITH due AS (
@@ -50,7 +54,7 @@ export async function dispatchActions(newForStore: number | null = null) {
   let failed = 0;
   if (!groups.size) return { sent, failed };
   const transport = getTransport();
-  const base = process.env.NEXTAUTH_URL || 'https://internal.oakberry.ie';
+  const base = origin;
   const queue = Array.from(groups.values());
   async function worker() {
     while (queue.length) {
@@ -63,9 +67,9 @@ export async function dispatchActions(newForStore: number | null = null) {
       });
       try {
         const info = await transport.sendMail({
-          from: process.env.SMTP_FROM ?? `OAKBERRY OAKER <${process.env.SMTP_USER}>`,
+          from: sender(company.name+' '+company.oaker),
           to: { name, address: recipient },
-          subject: `OAKER · ${name} · ${headline} (${items.length})`,
+          subject: `${company.oaker} · ${name} · ${headline} (${items.length})`,
           text: [`Action plan for ${name}`, ...lines, 'Please update these actions and submit evidence for review.',
             new URL('/oaker/actions?store=' + store, base).href].join('\n\n'),
         });

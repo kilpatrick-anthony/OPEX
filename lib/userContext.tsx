@@ -5,6 +5,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, type PortalKey } from '@/lib/portalAccess';
 
 type CurrentUser = {
+  sharedStore: boolean;
   id: string;
   name: string;
   role: 'super_admin' | 'director' | 'field_team' | 'store_staff';
@@ -84,6 +85,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
     return {
       id: String(session.user.id),
+      sharedStore: session.user.role === "manager",
       name: session.user.name,
       role: appRole,
       title: session.user.title ?? null,

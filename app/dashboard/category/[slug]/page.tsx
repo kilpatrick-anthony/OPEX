@@ -187,7 +187,7 @@ export default function CategoryDetailPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
-      <main className="container py-10">
+      <main className="finance container py-10">
 
         {/* ── Breadcrumb ──────────────────────────────────────────────────── */}
         <div className="mb-6 flex items-center gap-2 text-sm text-slate-500">
@@ -369,7 +369,7 @@ export default function CategoryDetailPage() {
           <Card className="space-y-4">
             <p className="text-sm uppercase tracking-widest text-slate-500">Entity spend summary</p>
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="expense-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">#</th>
@@ -382,9 +382,9 @@ export default function CategoryDetailPage() {
                 <tbody>
                   {filteredEntities.map((entity, i) => (
                     <TableRow key={entity.name}>
-                      <TableCell className="text-slate-400 font-medium">{i + 1}</TableCell>
-                      <TableCell className="font-medium text-slate-800">{entity.name}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="#" className="text-slate-400 font-medium">{i + 1}</TableCell>
+                      <TableCell data-label="Name" className="font-medium text-slate-800">{entity.name}</TableCell>
+                      <TableCell data-label="Type">
                         <span className={`rounded-full px-3 py-1 text-xs font-medium ${
                           entity.type === 'employee'
                             ? 'bg-emerald-50 text-emerald-700'
@@ -393,8 +393,8 @@ export default function CategoryDetailPage() {
                           {entity.type === 'employee' ? 'Field team' : 'Store'}
                         </span>
                       </TableCell>
-                      <TableCell className="font-semibold text-slate-900">{formatCurrency(entity.total)}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Amount" className="font-semibold text-slate-900">{formatCurrency(entity.total)}</TableCell>
+                      <TableCell data-label="Share">
                         <div className="flex items-center gap-2">
                           <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
                             <div
@@ -445,7 +445,7 @@ export default function CategoryDetailPage() {
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="expense-list">
                   <TableHeader>
                     <tr>
                       <th className="px-4 py-3 text-left">Date</th>
@@ -460,17 +460,17 @@ export default function CategoryDetailPage() {
                   <tbody>
                     {filteredRequests.map((req) => (
                       <TableRow key={req.id}>
-                        <TableCell className="text-sm text-slate-500 whitespace-nowrap">
+                        <TableCell data-label="Date" className="text-sm text-slate-500 whitespace-nowrap">
                           {new Date(req.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}
                         </TableCell>
-                        <TableCell className="text-sm text-slate-500 whitespace-nowrap">
+                        <TableCell data-label="Receipt Date" className="text-sm text-slate-500 whitespace-nowrap">
                           {req.dateOnReceipt ? new Date(`${req.dateOnReceipt.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' }) : '-'}
                         </TableCell>
-                        <TableCell className="font-medium text-slate-800">{req.requesterName}</TableCell>
-                        <TableCell className="text-sm text-slate-500">{req.requesterTitle || req.requesterRole}</TableCell>
-                        <TableCell className="max-w-xs text-sm text-slate-600">{req.description}</TableCell>
-                        <TableCell className="font-semibold text-slate-900 whitespace-nowrap">{formatCurrency(req.amount)}</TableCell>
-                        <TableCell>
+                        <TableCell data-label="Requester" className="font-medium text-slate-800">{req.requesterName}</TableCell>
+                        <TableCell data-label="Role" className="text-sm text-slate-500">{req.requesterTitle || req.requesterRole}</TableCell>
+                        <TableCell data-label="Description" className="max-w-xs text-sm text-slate-600">{req.description}</TableCell>
+                        <TableCell data-label="Amount" className="font-semibold text-slate-900 whitespace-nowrap">{formatCurrency(req.amount)}</TableCell>
+                        <TableCell data-label="Status">
                           <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${STATUS_STYLES[req.status]}`}>
                             {req.status}
                           </span>

@@ -1,18 +1,22 @@
+import { readStarterPolicy } from '@/lib/starterPolicyServer';
 import type { HrPerson } from '@/lib/hrDb';
 import { saveProfile, setLeadStore } from './actions';
 
 export type AccountOption = { id: number; email: string };
 export type StoreOption = { id: number; name: string; isactive: boolean };
 
-export function ProfileForm({ person, users, stores, directory = false }: {
+export async function ProfileForm({ person, users, stores, directory = false }: {
   person?: HrPerson; users: AccountOption[]; stores: StoreOption[]; directory?: boolean;
 }) {
+  const {policy}=await readStarterPolicy();
+  const listId='roles-'+(person?.id ?? 'new');
   return (
     <form action={saveProfile} className="hr-form">
       <input type="hidden" name="person" value={person?.id ?? ''} />
       {directory && <input type="hidden" name="directory" value="yes" />}
       <label>Name<input name="name" required maxLength={120} defaultValue={person?.name} /></label>
-      <label>Job title<input name="title" maxLength={100} defaultValue={person?.title} /></label>
+      <label>Job title<input name="title" list={listId} maxLength={100} defaultValue={person?.title} /></label>
+      <datalist id={listId}>{policy.roles.map(role=><option key={role.title} value={role.title}/>)}</datalist>
       <label>Home location<select name="store" defaultValue={person?.store_id ?? ''}>
         <option value="">Field based / no home store</option>
         {stores.map((store) => <option value={store.id} key={store.id}>{store.name}</option>)}
@@ -40,7 +44,7 @@ export function ProfileForm({ person, users, stores, directory = false }: {
       </label>}
       <label>Employment start<input type="date" name="start" defaultValue={person?.start_date ?? ''} /></label>
       {person ? <label className="hr-check"><input type="checkbox" name="archived" defaultChecked={Boolean(person.archived_at)} /> Archive employee</label>
-        : <label className="hr-check"><input type="checkbox" name="checklist" defaultChecked /> Add core onboarding checklist</label>}
+        : <label className="hr-check"><input type="checkbox" name="checklist" defaultChecked /> Add company onboarding checklist{policy.reviewDays ? ` and probation review (+${policy.reviewDays} days)`: ''}</label>}
       <div><button className="hr-button">{person ? 'Save employee' : 'Create employee'}</button></div>
     </form>
   );
@@ -65,3 +69,4 @@ export function StoreLeadForm({ person, stores, assigned, directory = false }: {
     </form>
   );
 }
+

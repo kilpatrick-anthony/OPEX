@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -39,6 +40,7 @@ function formatDate(dateText: string) {
 }
 
 export default function OakerStoresPage() {
+  const company = useCompany();
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [inspections, setInspections] = useState<Inspection[]>([]);
@@ -144,7 +146,7 @@ const [compareA, setCompareA] = useState('');
     return (
       <div className="min-h-screen bg-slate-50">
         <OakerNavbar />
-        <main className="container py-10 text-sm text-slate-500">Loading store breakdown...</main>
+        <main className="container inspections py-10 text-sm text-slate-500">Loading store breakdown...</main>
       </div>
     );
   }
@@ -152,9 +154,9 @@ const [compareA, setCompareA] = useState('');
   return (
     <div className="min-h-screen bg-slate-50">
       <OakerNavbar />
-      <main className="container py-6 md:py-10">
+      <main className="container inspections py-6 md:py-10">
         <div>
-          <p className="text-sm uppercase tracking-widest text-emerald-600">OAKER Experience</p>
+          <p className="text-sm uppercase tracking-widest text-emerald-600">{company.oaker}</p>
           <h1 className="mt-1 text-3xl font-semibold text-slate-900">Store Breakdown</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">Compare latest scores, historical averages, check volume, and movement store by store.</p>
         </div>
@@ -246,7 +248,7 @@ const [compareA, setCompareA] = useState('');
             </Card>
 
             <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-              <Card title={`${focusStore.storeName} Score Trend`} description="Every OAKER Experience check over time." className="space-y-4">
+              <Card title={`${focusStore.storeName} Score Trend`} description="Every check over time." className="space-y-4">
                 <div className="h-72">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={focusTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -260,7 +262,7 @@ const [compareA, setCompareA] = useState('');
                 </div>
               </Card>
 
-              <Card title="Check Type Mix" description="Full Experience versus Express activity." className="space-y-4">
+              <Card title="Check Type Mix" description="Full versus Express activity." className="space-y-4">
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -276,7 +278,7 @@ const [compareA, setCompareA] = useState('');
 
             <Card title={`${focusStore.storeName} Past Checks`} description="Report trail for this location." className="space-y-4">
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="inspection-list">
                   <TableHeader>
                     <tr>
                       <th className="px-4 py-3 text-left">Date</th>
@@ -289,11 +291,11 @@ const [compareA, setCompareA] = useState('');
                   <tbody>
                     {focusHistory.slice().reverse().map((inspection) => (
                       <TableRow key={inspection.id}>
-                        <TableCell>{formatDate(inspection.submittedAt)}</TableCell>
-                        <TableCell className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
-                        <TableCell>{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
-                        <TableCell>{inspection.inspectorName}</TableCell>
-                        <TableCell>
+                        <TableCell data-label="Date">{formatDate(inspection.submittedAt)}</TableCell>
+                        <TableCell data-label="Score" className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
+                        <TableCell data-label="Mode">{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
+                        <TableCell data-label="Inspector">{inspection.inspectorName}</TableCell>
+                        <TableCell data-label="Report">
                           <a href={`/api/oaker/${inspection.id}/pdf`} className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Download PDF</a>
                         </TableCell>
                       </TableRow>
@@ -306,9 +308,9 @@ const [compareA, setCompareA] = useState('');
         ) : null}
 
         <div className="mt-6">
-          <Card title="All Stores" description="Latest OAKER Experience position by store." className="space-y-4">
+          <Card title="All Stores" description="Latest scores by store." className="space-y-4">
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="inspection-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">Store</th>
@@ -323,13 +325,13 @@ const [compareA, setCompareA] = useState('');
                 <tbody>
                   {storeRows.map((store) => (
                     <TableRow key={store.storeId}>
-                      <TableCell className="font-semibold text-slate-900">{store.storeName}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{store.percentage.toFixed(1)}%</TableCell>
-                      <TableCell>{store.average.toFixed(1)}%</TableCell>
-                      <TableCell className={store.change >= 0 ? 'font-semibold text-emerald-600' : 'font-semibold text-rose-600'}>{store.change >= 0 ? '+' : ''}{store.change.toFixed(1)}</TableCell>
-                      <TableCell>{store.checks}</TableCell>
-                      <TableCell>{formatDate(store.submittedAt)}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Store" className="font-semibold text-slate-900">{store.storeName}</TableCell>
+                      <TableCell data-label="Latest" className="font-semibold text-slate-900">{store.percentage.toFixed(1)}%</TableCell>
+                      <TableCell data-label="Average">{store.average.toFixed(1)}%</TableCell>
+                      <TableCell data-label="Change" className={store.change >= 0 ? 'font-semibold text-emerald-600' : 'font-semibold text-rose-600'}>{store.change >= 0 ? '+' : ''}{store.change.toFixed(1)}</TableCell>
+                      <TableCell data-label="Checks">{store.checks}</TableCell>
+                      <TableCell data-label="Last checked">{formatDate(store.submittedAt)}</TableCell>
+                      <TableCell data-label="Rating">
                         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">{store.rating}</span>
                       </TableCell>
                     </TableRow>

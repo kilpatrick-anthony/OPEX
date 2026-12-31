@@ -1,3 +1,6 @@
+import {mailCompany,portalAddress} from '@/lib/mailCompany';
+import {sender,reportSlug,reportColour,checkLabel} from '@/lib/mailBrand';
+import {defaults,type Company} from '@/lib/company';
 import { getOakerPhoto } from '@/lib/db';
 import { photoId, PHOTOS_PER_QUESTION } from '@/lib/oakerPhotos';
 import { getTransport } from '@/lib/oakerTransport';
@@ -349,12 +352,16 @@ async function createEvidenceImage(name: string, data: Buffer): Promise<PdfImage
   }
 }
 
-async function loadLogoImage(): Promise<PdfImage | null> {
+async function loadLogoImage(company:Company): Promise<PdfImage | null> {
   const logoPath = join(process.cwd(), 'public', 'oakberry-logo.png');
-  if (!existsSync(logoPath)) return null;
+  const uploaded=company.logo.startsWith('data:image/png;base64,');
+  if (!uploaded && (company.logo!==defaults.logo || !existsSync(logoPath))) return null;
   try {
-    const prepared = await sharp(readFileSync(logoPath), { failOn: 'none' })
-      .flatten({ background: { r: 110, g: 46, b: 143 } })
+    const data=uploaded?Buffer.from(company.logo.split(',')[1],'base64'):readFileSync(logoPath);
+    const [r,g,b]=reportColour(company.colour).channels;
+    const prepared = await sharp(data, { limitInputPixels: 8000000 })
+      .resize(600,180,{fit:'inside',withoutEnlargement:true})
+      .flatten({background:{r,g,b}})
       .jpeg({ quality: 90, mozjpeg: true })
       .toBuffer();
     return createImageFromBuffer('Logo', prepared, 'image/jpeg');
@@ -364,13 +371,21 @@ async function loadLogoImage(): Promise<PdfImage | null> {
   }
 }
 
-function addHeader(page: PdfPage, inspection: OakerEmailInspection, logo?: PdfImage | null) {
-  rect(page, 0, 704, PAGE_WIDTH, 88, BRAND_PURPLE);
+function fitted(textValue:string,limit:number,size:number){
+  if(textWidth(textValue,size,true)<=limit)return textValue;
+  let result=textValue;
+  while(result && textWidth(result+'...',size,true)>limit)result=result.slice(0,-1);
+  return result+'...';
+}
+function addHeader(page: PdfPage, inspection: OakerEmailInspection, company:Company, logo?: PdfImage | null) {
+  rect(page, 0, 704, PAGE_WIDTH, 88, reportColour(company.colour).channels.map(v=>v/255));
   rect(page, 0, 704, PAGE_WIDTH, 5, BRAND_GREEN);
-  if (logo) image(page, logo.name, MARGIN, 733, 150, 30);
-  else text(page, 'OAKBERRY', MARGIN, 739, { size: 20, bold: true, fill: WHITE });
-  textRight(page, inspection.mode === 'express' ? 'OAKER Express' : 'Full OAKER Experience', PAGE_WIDTH - MARGIN, 748, { size: 13, bold: true, fill: WHITE });
-  textRight(page, `${inspection.storeName} | ${inspection.percentage.toFixed(1)}% | ${inspection.rating}`, PAGE_WIDTH - MARGIN, 728, { size: 11, bold: true, fill: WHITE });
+  if (logo){
+    const scale=Math.min(200/logo.width,44/logo.height);
+    image(page,logo.name,MARGIN,748-logo.height*scale/2,logo.width*scale,logo.height*scale);
+  } else text(page,fitted(company.name,212,17),MARGIN,741,{size:17,bold:true,fill:WHITE});
+  textRight(page,fitted(checkLabel(company,inspection.mode),300,13),PAGE_WIDTH-MARGIN,748,{size:13,bold:true,fill:WHITE});
+  textRight(page,fitted(`${inspection.storeName} | ${inspection.percentage.toFixed(1)}% | ${inspection.rating}`,300,11),PAGE_WIDTH-MARGIN,728,{size:11,bold:true,fill:WHITE});
 }
 
 function addFooter(page: PdfPage, pageNumber: number, inspection: OakerEmailInspection) {
@@ -383,7 +398,7 @@ function addFooter(page: PdfPage, pageNumber: number, inspection: OakerEmailInsp
   text(page, `Page ${pageNumber}`, PAGE_WIDTH - MARGIN - 38, 24, { size: 8, fill: SLATE_600 });
 }
 
-async function buildStyledPdf(inspection: OakerEmailInspection) {
+async function buildStyledPdf(inspection: OakerEmailInspection, company:Company) {
   const submittedAt = new Date(inspection.submittedAt).toLocaleString('en-IE', {
     day: 'numeric',
     month: 'long',
@@ -393,14 +408,15 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
   });
   const pages: PdfPage[] = [];
   const images = new Map<string, PdfImage>();
-  const logo = await loadLogoImage();
+  const logo = await loadLogoImage(company);
+  const accent=reportColour(company.colour).channels.map(v=>v/255);
   if (logo) images.set(logo.name, logo);
   let imageCount = logo ? 1 : 0;
 
   function addPage() {
     const page = { commands: [] as string[] };
     pages.push(page);
-    addHeader(page, inspection, logo);
+    addHeader(page, inspection, company, logo);
     addFooter(page, pages.length, inspection);
     return page;
   }
@@ -421,7 +437,7 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
 
   text(page, inspection.storeName, MARGIN, y, { size: 26, bold: true, fill: SLATE_900 });
   y -= 25;
-  text(page, `${inspection.mode === 'express' ? 'OAKER Express' : 'Full OAKER Experience'} completed by ${inspection.inspectorName}`, MARGIN, y, { size: 11, fill: SLATE_600 });
+  text(page, `${checkLabel(company,inspection.mode)} completed by ${inspection.inspectorName}`, MARGIN, y, { size: 11, fill: SLATE_600 });
   y -= 17;
   text(page, submittedAt, MARGIN, y, { size: 10, fill: SLATE_600 });
   y -= 88;
@@ -432,7 +448,7 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
   const cards = [
     { label: 'Score', value: `${inspection.percentage.toFixed(1)}%`, fill: ratingColor(inspection.rating) },
     { label: 'Rating', value: inspection.rating, fill: ratingColor(inspection.rating) },
-    { label: 'Points', value: `${inspection.score}/${inspection.maxScore}`, fill: BRAND_PURPLE },
+    { label: 'Points', value: `${inspection.score}/${inspection.maxScore}`, fill: accent },
   ];
   cards.forEach((card, index) => {
     const x = MARGIN + index * (cardW + cardGap);
@@ -481,7 +497,7 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
       noteTextY -= 22 + renderedNoteLines.length * noteLineHeight + sectionGap;
     }
     if (editReason) {
-      text(page, 'Reason for edit', MARGIN + 14, noteTextY, { size: 12, bold: true, fill: BRAND_PURPLE });
+      text(page, 'Reason for edit', MARGIN + 14, noteTextY, { size: 12, bold: true, fill: accent });
       renderedEditReasonLines.forEach((line, index) => {
         text(page, line, MARGIN + 14, noteTextY - 22 - index * noteLineHeight, { size: 9, fill: SLATE_600 });
       });
@@ -508,7 +524,7 @@ async function buildStyledPdf(inspection: OakerEmailInspection) {
       y = 660;
     }
     sectionIndex += 1;
-    rect(page, MARGIN, y, PAGE_WIDTH - MARGIN * 2, 28, BRAND_PURPLE);
+    rect(page, MARGIN, y, PAGE_WIDTH - MARGIN * 2, 28, accent);
     text(page, section, MARGIN + 12, y + 9, { size: 11, bold: true, fill: WHITE });
     y -= 18;
 
@@ -625,7 +641,7 @@ function buildPdf(pages: PdfPage[], images: PdfImage[]) {
 }
 
 export async function buildOakerCheckPdf(inspection: OakerEmailInspection) {
-  return buildStyledPdf(inspection);
+  return buildStyledPdf(inspection,await mailCompany());
 }
 
 export async function sendOakerCheckCompletedEmail(
@@ -636,10 +652,11 @@ export async function sendOakerCheckCompletedEmail(
     return { sent: false, recipientCount: 0, reason: 'no_recipients' };
   }
 
-  const from = process.env.SMTP_FROM ?? `OAKBERRY OPEX <${process.env.SMTP_USER}>`;
-  const subject = `OAKER Experience Check Completed - ${inspection.storeName} - ${inspection.percentage.toFixed(1)}%`;
-  const appUrl = process.env.NEXTAUTH_URL ?? 'https://opex.oakberry.ie';
-  const modeLabel = inspection.mode === 'express' ? 'OAKER Express' : 'Full OAKER Experience';
+  const company=await mailCompany();
+  const from = sender(company.name+" "+company.oaker);
+  const subject = `${company.oaker} Check Completed - ${inspection.storeName} - ${inspection.percentage.toFixed(1)}%`;
+  const appUrl = portalAddress();
+  const modeLabel = checkLabel(company,inspection.mode);
   const submittedAt = new Date(inspection.submittedAt).toLocaleString('en-IE', {
     day: 'numeric',
     month: 'long',
@@ -655,23 +672,23 @@ export async function sendOakerCheckCompletedEmail(
 
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
-      <p style="margin:0 0 12px;font-size:15px;">A new OAKER Experience check has been completed.</p>
+      <p style="margin:0 0 12px;font-size:15px;">A new ${escapeHtml(company.oaker)} check has been completed.</p>
       <table style="border-collapse: collapse; width: 100%; max-width: 520px;">
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Store</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(inspection.storeName)}</td></tr>
-        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Check type</td><td style="padding: 6px 0; font-weight: 600;">${modeLabel}</td></tr>
+        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Check type</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(modeLabel)}</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Inspector</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(inspection.inspectorName)}</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Score</td><td style="padding: 6px 0; font-weight: 600;">${inspection.percentage.toFixed(1)}% (${inspection.score} of ${inspection.maxScore})</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Rating</td><td style="padding: 6px 0; font-weight: 600;">${escapeHtml(inspection.rating)}</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Submitted</td><td style="padding: 6px 0; font-weight: 600;">${submittedAt}</td></tr>
       </table>
       <p style="margin-top:18px;">The PDF report is attached.</p>
-      <p><a href="${appUrl.replace(/\/$/, '')}/oaker" style="display:inline-block;background:#6d2f8e;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:8px;">Open OAKER Dashboard</a></p>
+      <p><a href="${appUrl.replace(/\/$/, '')}/oaker" style="display:inline-block;background:${reportColour(company.colour).css};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:8px;">Open ${escapeHtml(company.oaker)} Dashboard</a></p>
       <p style="color:#64748b;font-size:13px;">${escapeHtml(inspection.storeName)} | ${inspection.percentage.toFixed(1)}% ${escapeHtml(inspection.rating)} | ${submittedDate}</p>
     </div>
   `;
 
-  const pdf = await buildOakerCheckPdf(inspection);
-  const filename = `oaker-check-${inspection.id}-${inspection.storeName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`;
+  const pdf = await buildStyledPdf(inspection,company);
+  const filename = `${reportSlug(company.oaker)}-check-${inspection.id}-${inspection.storeName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.pdf`;
   const transport = getTransport();
 
   const sendInfo = await transport.sendMail({

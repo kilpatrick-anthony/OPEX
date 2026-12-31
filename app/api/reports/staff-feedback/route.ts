@@ -1,3 +1,5 @@
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+import { sender } from '@/lib/mailBrand';
 import { staffInputDatabase } from '@/lib/staffInputDb';
 import { getTransport } from '@/lib/oakerTransport';
 
@@ -11,9 +13,10 @@ export async function GET(request: Request) {
   if (process.env.STAFF_FEEDBACK_EMAILS !== 'true') return Response.json({ enabled: false });
   if (!process.env.NEXTAUTH_URL) return Response.json({ error: 'Staff portal URL is missing' }, { status: 503 });
 
+  const company=await mailCompany();
   const sql = await staffInputDatabase();
   const transport = getTransport();
-  const url = new URL('/staff/feedback/inbox', process.env.NEXTAUTH_URL).href;
+  const url = new URL('/staff/feedback/inbox', portalAddress()).href;
   const rows = await sql`
     WITH due AS (
       SELECT m.feedback_id, m.director_id FROM staff_feedback_mail m
@@ -40,9 +43,9 @@ export async function GET(request: Request) {
         const [recipient] = await sql`SELECT email FROM users WHERE id = ${row.director_id} AND isactive AND role = 'director'`;
         if (!recipient) continue;
         const info = await transport.sendMail({
-          from: process.env.SMTP_FROM ?? `OAKBERRY Staff Feedback <${process.env.SMTP_USER}>`,
+          from: sender(company.name+' '+'Staff Feedback'),
           to: recipient.email,
-          subject: 'OAKBERRY staff feedback to review',
+          subject: `${company.name} staff feedback to review`,
           text: `New anonymous feedback is available. Sign in to read it.\n\n${url}`,
         });
         if (!info.accepted?.length) throw new Error('Mail was not accepted');

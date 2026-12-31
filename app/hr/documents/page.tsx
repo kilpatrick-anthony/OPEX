@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -8,7 +9,10 @@ import { SIGNING_CONSENT, EMPLOYER_CONSENT } from '@/lib/hrDocumentPdf';
 import { saveTemplate, archiveTemplate, prepareDraft, saveSnapshot, issueDocument, signDocument, voidDocument } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Documents & Signatures | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Documents & Signatures' + ' | ' + company.name };
+}
 const date = (value: string | null) => value ? new Date(value).toLocaleString('en-IE', { timeZone: 'Europe/Dublin' }) : '—';
 const messages: Record<string,string> = { 'template-saved':'Template saved.', 'template-archived':'Template archived; previous issues are retained.', 'draft-created':'Draft created. Edit the working document, then prepare a PDF snapshot.', 'snapshot-saved':'Draft saved. Download the PDF and review it before issuing.', issued:'Issued to the employee’s portal.', signed:'Signature recorded. The signed PDF and final audit page are available to download.', voided:'Issue withdrawn.', changed:'This document changed or is no longer available for that action. Refresh and review.', invalid:'Check the required fields.', 'signature-error':'Signature could not be verified. Check your password, typed name and consent.', 'recipient-error':'The employee needs an active individual HR portal account.', 'google-error':'Google Docs copy failed. Check the service account and document folder access.', 'pdf-error':'The PDF could not be prepared. Use a valid, unencrypted PDF under 2 MB, or check Google access.' };
 
@@ -68,3 +72,4 @@ export default async function DocumentsPage({searchParams}: {searchParams: {resu
     <Link href="/hr" className="hr-link text-sm">HR dashboard</Link>
   </StaffInputShell>;
 }
+

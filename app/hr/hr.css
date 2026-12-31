@@ -19,3 +19,51 @@
 .hr-link {
   @apply font-semibold text-violet-800 underline decoration-violet-300 underline-offset-2 hover:text-violet-950;
 }
+
+.hr-overview, .staff-workspace {
+  overflow-wrap: anywhere;
+}
+.hr-tools summary, .hr-tools h3 {
+  background: color-mix(in srgb, var(--company) 6%, white);
+  border-radius: 1rem 1rem 0 0;
+}
+.hr-tools details:not([open]) summary {
+  border-radius: 1rem;
+}
+.hr-tools a:hover {
+  background: color-mix(in srgb, var(--company) 5%, white);
+}
+.staff-workspace .hr-button {
+  background: var(--brand-fill);
+  min-height: 44px;
+  align-items: center;
+}
+@media (max-width: 767px) {
+  .store-report thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .store-report, .store-report tbody, .store-report tr, .store-report th[scope=row] {
+    display: block;
+    white-space: normal;
+  }
+  .store-report th[scope=row] {
+    background: #f1f5f9;
+  }
+  .store-report td {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: .5rem;
+    padding-block: .5rem;
+  }
+  .store-report td::before {
+    content: attr(data-label);
+    text-align: left;
+    color: #475569;
+    font-weight: 400;
+  }
+  .store-report td span { grid-column: 2; }
+}

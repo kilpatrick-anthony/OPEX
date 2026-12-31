@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -16,7 +17,10 @@ import RecordForm from './recordForm';
 import './hr.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'HR | OAKBERRY Internal' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: company.hr + ' | ' + company.name };
+}
 
 const reviewKinds: RecordKind[] = ['review', 'probation'];
 const groups: Array<[string, RecordKind[]]> = [
@@ -257,3 +261,4 @@ export default async function HrPage({ searchParams }: {
     </div>
   );
 }
+

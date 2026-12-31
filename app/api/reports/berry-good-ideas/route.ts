@@ -11,6 +11,6 @@ export async function GET(request: Request) {
     const result = await sendBusinessIdeaMail();
     return Response.json(result, { status: result.failed ? 502 : 200 });
   } catch {
-    return Response.json({ error: 'Could not deliver Berry Good Ideas notifications.' }, { status: 503 });
+    return Response.json({ error: 'Could not deliver Staff idea notifications.' }, { status: 503 });
   }
 }

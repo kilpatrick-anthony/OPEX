@@ -1,4 +1,7 @@
 import 'server-only';
+import { getCompany } from '@/lib/companyServer';
+import { staffPrompt } from '@/lib/staffBrand';
+
 
 import { developmentDatabase } from '@/lib/peopleDevelopmentDb';
 import { culturePrompts, cultureQuestions } from '@/lib/peopleDevelopment';
@@ -43,8 +46,10 @@ export async function cultureBankDatabase() {
 
 export async function listCultureBank(includeArchived = false): Promise<CultureBankQuestion[]> {
   const sql = await cultureBankDatabase();
-  return await sql`SELECT id,topic,question,kind,archived,version FROM hr_culture_question_bank
+  const { company } = await getCompany();
+  const rows = await sql`SELECT id,topic,question,kind,archived,version FROM hr_culture_question_bank
     WHERE ${includeArchived} OR NOT archived ORDER BY archived,lower(topic),kind,id` as CultureBankQuestion[];
+  return rows.map(row=>({...row,question:staffPrompt(row.question,company.name)}));
 }
 
 export async function insertCultureBank(items: CultureBankInput[]) {

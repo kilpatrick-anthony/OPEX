@@ -37,7 +37,7 @@ async function saveIdea(form: FormData, publicForm: boolean) {
     try {
       await sendBusinessIdeaMail(id);
     } catch {
-      console.error('Berry Good Ideas notifications are pending.');
+      console.error('Staff idea notifications are pending.');
     }
   }
   redirect(`${url}?${saved ? 'sent=1' : 'error=busy'}`);

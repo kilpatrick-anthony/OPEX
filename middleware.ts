@@ -1,3 +1,7 @@
+import { dedicated, workspaceConnection } from '@/lib/workspaceDb';
+import { portalOrigin } from '@/lib/company';
+import { checkAccess } from '@/lib/clientAccess';
+import { readModules, routeModule } from '@/lib/moduleSettings';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { DEFAULT_PORTAL_ACCESS, normalizePortalAccess, type PortalKey } from '@/lib/portalAccess';
@@ -21,6 +25,38 @@ function requiredPortalForPath(pathname: string): PortalKey | null {
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (dedicated && pathname === '/api/client-access') return new NextResponse(null, {status:404});
+  if (process.env.CLIENT_CONTROL_URL !== undefined || process.env.CLIENT_ACCESS_TOKEN !== undefined) {
+    let status = 503;
+    try {
+      const control = portalOrigin(process.env.CLIENT_CONTROL_URL || '');
+      if (dedicated && control) {
+        const { identity } = await workspaceConnection();
+        if (identity) status = await checkAccess(control, process.env.CLIENT_ACCESS_TOKEN || '', identity);
+      }
+    } catch { status = 503; }
+    if (status !== 200) {
+      const message = status === 403 ? 'Portal access is paused. Contact your administrator.' :
+        'Portal access could not be confirmed. Please try again later.';
+      const headers = { 'Cache-Control': 'private, no-store' };
+      return pathname.startsWith('/api/') ? NextResponse.json({error:message},{status,headers}) :
+        new NextResponse(message,{status,headers});
+    }
+  }
+  const area = routeModule(pathname);
+  if (area) {
+    try {
+      const { enabled } = await readModules();
+      if (!enabled.includes(area)) {
+        if (pathname.startsWith('/api/')) return NextResponse.json({error:'Workspace disabled'}, {status:403});
+        if (request.method !== 'GET' || pathname.startsWith('/careers') || pathname.startsWith('/clock') ||
+            pathname === '/roster.webmanifest') return new NextResponse(null, {status:404});
+        return NextResponse.redirect(new URL('/portal', request.url));
+      }
+    } catch {
+      return new NextResponse('Workspace settings unavailable', {status:503});
+    }
+  }
   if (pathname === '/training' || pathname.startsWith('/training/')) {
     const trainingUrl = request.nextUrl.clone();
     trainingUrl.pathname = `/Training${pathname.slice('/training'.length)}`;
@@ -67,19 +103,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    '/training/:path*',
-    '/dashboard/:path*',
-    '/requests/:path*',
-    '/approval/:path*',
-    '/reports/:path*',
-    '/audit/:path*',
-    '/oaker/:path*',
-    '/hr/:path*',
-    '/api/hr/:path*',
-    '/api/dashboard',
-    '/api/audit',
-    '/api/requests/:path*',
-    '/api/oaker/:path*',
-  ],
+  matcher: ['/((?!_next/static/|_next/image/|favicon.ico$).*)'],
 };

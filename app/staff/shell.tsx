@@ -1,27 +1,30 @@
+import { getCompany } from '@/lib/companyServer';
+import { Wordmark } from '@/components/Workspace';
 import { getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { HrNavigation } from '@/components/HrNavigation';
 import type { ReactNode } from 'react';
 import '@/app/hr/hr.css';
 
-export function StaffInputShell({ title, description, children, publicForm = false, customTitle = false }: {
+export async function StaffInputShell({ title, description, children, publicForm = false, customTitle = false }: {
   title: string; description: string; children: ReactNode; publicForm?: boolean; customTitle?: boolean;
 }) {
+  const { company } = await getCompany();
   const locale = publicForm ? 'en' : getHrLocale();
   const t = getHrText(locale);
   return (
-    <div className="min-h-screen bg-[#f7f4fb] text-slate-950">
+    <div className={publicForm ? 'min-h-screen bg-slate-50 text-slate-950' : 'staff-workspace min-h-screen bg-slate-50 text-slate-950'}>
       {publicForm ? (
-        <header className="bg-[#4b2065] text-white">
+        <header className="brand-bar">
           <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4">
-            <span className="text-lg font-bold tracking-tight">OAKBERRY</span>
-            <a href="https://oakberry.ie/" className="text-sm font-semibold underline underline-offset-4">OAKBERRY Ireland</a>
+            <Wordmark/>
+            {company.website && <a href={company.website} className="text-sm font-semibold underline underline-offset-4">{company.name}</a>}
           </div>
         </header>
       ) : <HrNavigation />}
       <main lang={locale} className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-7 lg:py-9">
-        <section className="rounded-3xl bg-gradient-to-br from-[#4b2065] to-[#783a96] px-6 py-7 text-white sm:px-9">
+        <section className={publicForm ? 'rounded-3xl brand-bar px-6 py-7 text-white sm:px-9' : 'brand-bar rounded-2xl p-4 sm:p-6'}>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{customTitle ? title : t(title)}</h1>
-          <p className="mt-2 text-sm text-violet-100 sm:text-base">{t(description)}</p>
+          <p className="mt-2 text-sm text-white/90 sm:text-base">{t(description, {company:company.name})}</p>
         </section>
         {children}
       </main>
@@ -36,3 +39,4 @@ export function SubmitMessage({ sent, error, publicForm = false }: { sent?: stri
   if (error === 'fields') return <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{t('Check the required fields and their length, then try again.')}</p>;
   return null;
 }
+

@@ -50,7 +50,7 @@ export async function appendSigningAudit(original: Uint8Array, audit: DocumentAu
     write(`Typed signature: ${signature.name}`); write(`Authenticated account: ${signature.account} (user ${signature.userId})`);
     write(`Signed at (UTC): ${signature.at}`); write(`Consent: ${signature.consent}`);
   };
-  write('OAKBERRY | ELECTRONIC SIGNATURE AUDIT', 17, true);
+  write('ELECTRONIC SIGNATURE AUDIT', 17, true);
   y -= 12; write(`Document: ${audit.title}`); write(`Issue ID: ${audit.id} | Recipient: ${audit.employee}`);
   write(`Issued by: ${audit.issuer} (user ${audit.issuerId})`); write(`Issued at (UTC): ${audit.issuedAt}`);
   write(`Original PDF SHA-256: ${audit.originalHash}`); write(`Original pages: ${pdf.getPageCount() - 1}`);

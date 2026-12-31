@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -9,7 +10,10 @@ import { QuestionGenerator } from './QuestionGenerator';
 import { editCultureBank } from './actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Culture Survey Question Bank | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Culture Survey Question Bank' + ' | ' + company.name };
+}
 
 function BankFields({ item }: { item?: CultureBankQuestion }) {
   return <form action={editCultureBank} className="hr-form">
@@ -62,3 +66,4 @@ export default async function CultureQuestionBankPage({ searchParams }: { search
     </section>
   </StaffInputShell>;
 }
+

@@ -26,6 +26,8 @@ export function makeHrTranslator(rows: readonly TranslationRow[]) {
 }
 
 export const hrNavigationMessages = [
+  ['Find a tool', 'Aimsigh uirlis', 'Buscar ferramenta', 'Rechercher un outil', 'Buscar herramienta', 'Werkzeug suchen'],
+  ['No matching tools', 'Níor aimsíodh aon uirlis', 'Nenhuma ferramenta encontrada', 'Aucun outil trouvé', 'No se encontraron herramientas', 'Keine Werkzeuge gefunden'],
   ['Recruitment', 'Earcaíocht', 'Recrutamento', 'Recrutement', 'Selección de personal', 'Personalgewinnung'],
   ['Staff and turnover by store', 'Foireann agus láimhdeachas foirne de réir siopa', 'Equipe e rotatividade por loja', 'Effectifs et rotation par magasin', 'Plantilla y rotación por tienda', 'Personal und Fluktuation je Filiale'],
   ['Attendance, training and leave by store', 'Tinreamh, oiliúint agus saoire de réir siopa', 'Frequência, treinamento e férias por loja', 'Présence, formation et congés par magasin', 'Asistencia, formación y permisos por tienda', 'Anwesenheit, Schulungen und Urlaub je Filiale'],
@@ -41,6 +43,10 @@ export const hrNavigationMessages = [
   ['My Team', 'M’Fhoireann', 'Minha Equipe', 'Mon équipe', 'Mi equipo', 'Mein Team'],
   ['People Overview', 'Forbhreathnú ar an bhFoireann', 'Visão geral da equipe', 'Vue d’ensemble du personnel', 'Vista general del personal', 'Personalübersicht'],
   ['Skills & Onboarding', 'Scileanna agus Ionduchtú', 'Habilidades e integração', 'Compétences et intégration', 'Habilidades e incorporación', 'Kompetenzen und Einarbeitung'],
+  ['Store reports', 'Tuairiscí siopa', 'Relatórios de loja', 'Rapports par magasin', 'Informes de tienda', 'Filialberichte'],
+  ['Store tasks', 'Tascanna siopa', 'Tarefas da loja', 'Tâches du magasin', 'Tareas de tienda', 'Filialaufgaben'],
+  ['Training Academy', 'Acadamh Oiliúna', 'Academia de treinamento', 'Académie de formation', 'Academia de formación', 'Schulungsakademie'],
+  ['Knowledge Hub', 'Mol Eolais', 'Central de conhecimento', 'Base de connaissances', 'Centro de conocimiento', 'Wissensportal'],
   ['Shift Handbook', 'Lámhleabhar Seala', 'Manual de turno', 'Guide de service', 'Manual de turno', 'Schichthandbuch'],
   ['Monday Compliance', 'Seiceáil Chomhlíonta an Luain', 'Conformidade de segunda-feira', 'Suivi conformité du lundi', 'Cumplimiento del lunes', 'Compliance am Montag'],
   ['Leaver Checklists', 'Seicliostaí Fágála', 'Listas de desligamento', 'Listes de départ', 'Listas de salida', 'Austrittschecklisten'],

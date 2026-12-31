@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -11,7 +12,10 @@ import { PrintReport } from './printReport';
 import './report.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Culture Survey Report | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Culture Survey Report' + ' | ' + company.name };
+}
 
 type Survey = { id:number; title:string; intro:string; opens:string; closes:string; published:boolean; closed:boolean; questions:[string,string][]; prompts:string[]; summary:string };
 type Action = { id: number; title: string; due: string; owner: number; owner_name: string; status: keyof typeof followUpStatuses; update_note: string };
@@ -168,3 +172,4 @@ export default async function SurveyReport({ params, searchParams }: { params:{i
     </div>
   </StaffInputShell>;
 }
+

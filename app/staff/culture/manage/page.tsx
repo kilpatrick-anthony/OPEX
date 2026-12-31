@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { StaffInputShell } from '@/app/staff/shell';
@@ -6,7 +7,10 @@ import { dublinDate } from '@/lib/hrTypes';
 import { SurveyFields } from './surveyFields';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Manage Workplace Surveys | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'Manage Workplace Surveys' + ' | ' + company.name };
+}
 
 export default async function ManageSurveys({ searchParams }: { searchParams: { result?: string } }) {
   const ctx = await getDevelopmentActor();
@@ -30,3 +34,4 @@ export default async function ManageSurveys({ searchParams }: { searchParams: { 
     <section className="hr-panel"><details open={searchParams.result==='error'}><summary className="cursor-pointer font-semibold text-violet-800">Create a culture survey</summary><SurveyFields /></details></section>
   </StaffInputShell>;
 }
+

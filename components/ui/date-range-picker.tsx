@@ -19,7 +19,7 @@ export function DateRangePicker({ range, onChange }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function check() { setIsMobile(window.innerWidth < 640); }
+    function check() { setIsMobile(window.innerWidth < 800); }
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
@@ -54,9 +54,10 @@ export function DateRangePicker({ range, onChange }: Props) {
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}>
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
           range
@@ -84,11 +85,11 @@ export function DateRangePicker({ range, onChange }: Props) {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+6px)] z-[200] overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl max-w-[calc(100vw-2rem)]"
-          style={{ left: isMobile ? '50%' : 'auto', transform: isMobile ? 'translateX(-50%)' : 'none', right: isMobile ? 'auto' : 0 }}>
+        <div className="expense-calendar fixed left-1/2 top-1/2 z-[200] max-h-[85dvh] w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl sm:p-4">
           {/* Header */}
           <div className="mb-3 flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">Select date range</p>
+            <button type="button" className="text-sm font-semibold" onClick={() => setOpen(false)}>Close</button>
             {range?.from && range?.to && (
               <button
                 type="button"

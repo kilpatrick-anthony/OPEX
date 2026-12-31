@@ -1,4 +1,5 @@
-import type { HrDestinationKey } from '@/lib/hrDestinations';
+import type { HrActor } from '@/lib/hrAccess';
+import { hrDestinations, type HrDestinationKey } from '@/lib/hrDestinations';
 
 export type HrHelpTopic = { title: string; steps: string[] };
 
@@ -10,6 +11,70 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
       'Save a draft or publish to the public board. Open Applicants beside a vacancy to enter referrals and applications from other sites.',
       'Select an applicant to record an interview date, notes and offer terms. Save Accepted before a super admin confirms the store and start date to create a profile.',
       'Use the careers embed code for the website. Copy the advert to Indeed separately and close it there when hiring ends.',
+    ] },
+  ],
+  reports: [
+    { title: 'Compare stores and download figures', steps: [
+      'Choose a completed week and location, then select Apply. Directors see the full network and leads see their managed stores.',
+      'Staff and attendance follow the current home store. Shifts and completed tasks follow the work location. Headcount, compliance and open tasks always reflect today.',
+      'Use CSV for a spreadsheet or JSON for a data import. Blank values indicate missing or inapplicable figures.',
+    ] },
+  ],
+  tasks: [
+    { title: 'Run a store checklist', steps: [
+      'Open Store tasks from the dashboard or inbox. Check each step and attach a photo when required. One person completes a shared checklist for the store.',
+      'Leads can select a store and schedule a task once, daily or weekly. Enter one step per line, up to 240 characters each.',
+      'Overdue dates stay open until completed or stopped. Stopping a schedule closes all outstanding dates and keeps previous completions.',
+    ] },
+  ],
+  academy: [
+    { title: 'Complete training and renew certificates', steps: [
+      'Open My courses, read the lesson and answer every quiz question correctly. Retry if needed.',
+      'Download the internal PDF under Certificates. Return to the course when your renewal appears in the inbox 30 days before expiry.',
+    ] },
+  ],
+  announcements: [
+    { title: 'Read or publish a notice', steps: [
+      'Open an announcement from Inbox. Tick the confirmation box on required notices and choose Confirm reading.',
+      'Store leads can publish to their home-store teams. Directors and super admins can also select all staff. Leave the time blank to publish now or enter a future Dublin time.',
+      'Manage announcements shows recipients and response times. To correct a notice, withdraw it and publish a new one.',
+    ] },
+  ],
+  inbox: [
+    { title: 'Review updates and ask payroll', steps: [
+      'Open a payroll update to view the record. Mark it as read to clear it from your inbox.',
+      'Choose a date in the relevant week and a topic to ask payroll. Reply in the same conversation to reopen a resolved query.',
+      'Managers can open pending reviews for their stores. Directors and super admins also handle payroll approvals and private queries.',
+    ] },
+  ],
+  payslips: [
+    { title: 'Download your payslip', steps: ['Choose a week to download the PDF uploaded by payroll. Contact payroll if a week is missing or needs correction.'] },
+  ],
+  payroll: [
+    { title: 'Prepare weekly payroll', steps: [
+      'Select one employer’s stores and the payroll week. Review pending shifts and rates in Roster. Sick pay follows home store. Check employer, certification and service in Attendance.',
+      'Confirm the public holiday benefit and eligibility for each date. Enter verified pay excluding overtime. Approval posts annual leave to the holiday ledger. Check for previous manual deductions before submitting.',
+      'Match approved reimbursements to the correct employee. Remove incorrect entries before replacing them. Confirm your review before downloading the gross payroll report.',
+      'Open Approvals & pay history. A second director or super admin approves the week. Return a pending run or reverse an approved run with a reason before correcting it.',
+      'After approval, check the recipient and publish one individual PDF per employee. Withdraw a PDF before replacing it.',
+    ] },
+  ],
+  roster: [
+    { title: 'Find shifts and record time', steps: [
+      'Open My shifts with your personal login. Choose Clock in when you start and Clock out when you finish. Report missed punches to your store lead.',
+      'Use Weekly planner to drag or tap a draft and confirm a move. Copy the previous week or save and reuse named templates. Review each new rate before publication.',
+      'Submit holiday dates under Holiday requests. Home-store managers review pending requests and resolve conflicting shifts before approval. Approved dates block scheduling at all stores.',
+      'Enable alerts on your personal device for published shifts, cancellations and approved swaps. If your store requires a location check, allow precise location when clocking in.',
+      'Choose a store to set minimum staffing by weekday and time. Directors can set the clock-in radius and record confirmed holiday usage. Company settings controls the early clock-in window, alerts and dated accrual rates.',
+      'On shift now checks clock records every 30 seconds. Weekly punctuality uses approved clock-in times. Directors can set weekly gross budgets and check overspend warnings.',
+      'Store leads and directors can choose a store, add draft shifts and publish them. An earlier finish time means the following day.',
+      'Hours review compares weekly plans and approved hours across assigned stores. Directors can set employee overtime thresholds and the date adult rules begin. Verify warnings before publishing or processing payroll.',
+      'In store view, create a pairing code. Enter it at /clock on a separate signed-out tablet. One tablet per store stays paired for 12 hours. Staff generate their own private PIN under My shifts. Rotate a lost PIN there or disconnect the device from store view.',
+      'Choose Open shift in the employee list to invite requests immediately. Staff can request or withdraw in My shifts. A separate manager approves one request to publish the shift, declines individual requests or closes the offer. Only assigned shifts count toward staffing.',
+      'Mark whole days unavailable before scheduling. Add an end date to repeat weekly. To exchange published shifts at one store, share the private swap code under Request swap, request a swap, then have the other employee accept. A separate manager approves both shifts. Cancel an unresolved swap before clocking in.',
+      'Start and end each break. Request corrections after work with actual local times, unpaid minutes and a reason. A different manager reviews corrections and confirms unpaid minutes for ordinary shifts.',
+      'Directors can enter the verified rate on each shift and download approved hours by store. Blank rate and cost fields need review. The calculation uses elapsed time rounded to the nearest minute less confirmed unpaid minutes.',
+      'To replace a shift before clock-in, cancel it and publish the replacement. Tell the employee about any change.',
     ] },
   ],
   week: [
@@ -42,7 +107,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   skills: [
     { title: 'Check the skills matrix', steps: [
       'Open Skills & Onboarding and use the Location filter to find the people and sign-offs visible to you.',
-      'Skills such as bowl building can carry across locations. Store inductions and other site-specific skills are recorded against a particular store.',
+      'Shared skills carry across locations. Site-specific skills require a separate sign-off at each location. Previous versions remain visible when a skill changes.',
     ] },
   ],
   documents: [{ title: 'Prepare and electronically sign staff paperwork', steps: [
@@ -51,8 +116,8 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
     'Employees open Documents & Signatures, download and review the document, enter their full name and portal password, and confirm electronic consent. The completed PDF includes an audit page and is filed in the employee profile.',
   ] }],
   handbook: [
-    { title: 'Find a shift guide', steps: [
-      'Open Shift Handbook. Search for a task or topic and expand the matching guide.',
+    { title: 'Search the Knowledge Hub', steps: [
+      'Open Knowledge Hub. Search by topic or location and filter by policy, procedure, training, FAQ or portal help. Expand a result to read it.',
       'Check the location and revision shown with the guide before following it.',
     ] },
   ],
@@ -100,7 +165,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   ],
   ideas: [
     { title: 'Suggest an improvement', steps: [
-      'Open Berry Good Ideas and give your suggestion a short title.',
+      'Open the staff ideas form and give your suggestion a short title.',
       'Describe what you would change and how it would help. Add an email address if you want someone to follow up, then submit.',
     ] },
   ],
@@ -156,7 +221,7 @@ export const hrHelp: Record<Exclude<HrDestinationKey, 'dashboard' | 'help'>, HrH
   platforms: [
     { title: 'Return to the platform chooser', steps: [
       'Choose All Platforms from the HR dashboard or More menu. Select the platform you want to open.',
-      'Use the OAKBERRY platform switcher in the header to move between platforms available to your account.',
+      'Use the workspace switcher in the header to move between platforms available to your account.',
     ] },
   ],
 };
@@ -166,11 +231,15 @@ export const manageOnboardingHelp: HrHelpTopic = {
   steps: [
     'In Skills & Onboarding, choose an employee you manage. Select the Team Member or Lead pack and the location, then choose Assign onboarding pack.',
     'The employee works through the lessons and knowledge checks in My Week. Confirm the practical task and choose Sign off when they have demonstrated the skill.',
-    'Use Record a skill sign-off for an individual skill, or Link coaching to an OAKER finding if the relevant action is available to you.',
+    'Use Record a skill sign-off for an individual skill, or link coaching to a standards finding if the relevant action is available to you.',
   ],
 };
 
 export const editorHelp: Partial<Record<HrDestinationKey, HrHelpTopic>> = {
+  academy: { title: 'Set up training', steps: [
+    'Choose Create a course under Assign training. Select a lesson, renewal interval and up to five questions with three options each.',
+    'Expand a course, choose a due date and staff, then check Team progress. Archive superseded courses to stop their reminders.',
+  ] },
   week: {
     title: 'Publish a store notice and check read receipts',
     steps: [
@@ -182,9 +251,22 @@ export const editorHelp: Partial<Record<HrDestinationKey, HrHelpTopic>> = {
   handbook: {
     title: 'Publish or revise a handbook guide',
     steps: [
-      'Open Shift Handbook and choose Add a handbook guide. Enter a title, category and guide, then choose a location or All stores.',
-      'Choose Publish guide. To amend an existing guide, expand it and choose Edit guide to publish a new revision.',
-      'Use Archive guide to remove an outdated guide from the staff view.',
+      'Open Knowledge Hub and choose Add resource. Select a type and audience, enter the content and optionally link a document or video.',
+      'Choose Publish resource. To make changes, expand a resource and choose Edit to publish a new revision.',
+      'Use Archive to remove outdated content from staff search results.',
     ],
   },
 };
+
+export function accessibleHelp(role: string, actor: HrActor | null, ideas?: string) {
+  const canEditStaffTools = role === 'director' || role === 'super_admin';
+  return hrDestinations(role, actor, ideas).flatMap((destination) => {
+    if (destination.key === 'dashboard' || destination.key === 'help') return [];
+    const topics = [...hrHelp[destination.key]];
+    if (destination.key === 'skills' && (actor?.isDirector || actor?.stores.length)) topics.push(manageOnboardingHelp);
+    const editorTopic = editorHelp[destination.key];
+    if (canEditStaffTools && editorTopic) topics.push(editorTopic);
+    return topics.map(topic => ({ ...topic, destination }));
+  });
+}
+

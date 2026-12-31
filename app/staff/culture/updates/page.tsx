@@ -1,3 +1,4 @@
+import { getCompany } from '@/lib/companyServer';
 import { formatHrDate, getHrLocale, getHrText } from '@/lib/hrLocaleServer';
 import { redirect } from 'next/navigation';
 import { dublinDate } from '@/lib/hrTypes';
@@ -6,7 +7,10 @@ import { StaffInputShell } from '@/app/staff/shell';
 import { developmentDatabase, getDevelopmentActor } from '@/lib/peopleDevelopmentDb';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'You Said, We Did | OAKBERRY' };
+export async function generateMetadata() {
+  const { company } = await getCompany();
+  return { title: 'You Said, We Did' + ' | ' + company.name };
+}
 
 export default async function StaffCultureUpdates() {
   const locale = getHrLocale();
@@ -33,3 +37,4 @@ export default async function StaffCultureUpdates() {
     </article>)}
   </StaffInputShell>;
 }
+

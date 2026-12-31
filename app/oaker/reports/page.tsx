@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompany } from '@/components/Workspace';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -96,6 +97,7 @@ function createEditDraft(report: InspectionDetail): EditDraft {
 }
 
 export default function OakerReportsPage() {
+  const company = useCompany();
   const router = useRouter();
   const { user, isLoading: userLoading } = useCurrentUser();
   const [inspections, setInspections] = useState<Inspection[]>([]);
@@ -232,7 +234,7 @@ export default function OakerReportsPage() {
           : inspection
       )));
       setEditDraft(null);
-      setSuccess('OAKER check updated.');
+      setSuccess('Check updated.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update check');
     } finally {
@@ -304,7 +306,7 @@ export default function OakerReportsPage() {
       setInspections((current) => current.filter((inspection) => inspection.id !== id));
       setSelectedReport((current) => (current?.id === id ? null : current));
       setDeleteReportTarget(null);
-      setSuccess('OAKER check deleted.');
+      setSuccess('Check deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete report');
     } finally {
@@ -316,7 +318,7 @@ export default function OakerReportsPage() {
     return (
       <div className="min-h-screen bg-slate-50">
         <OakerNavbar />
-        <main className="container py-10 text-sm text-slate-500">Loading reports...</main>
+        <main className="container inspections py-10 text-sm text-slate-500">Loading reports...</main>
       </div>
     );
   }
@@ -324,11 +326,11 @@ export default function OakerReportsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <OakerNavbar />
-      <main className="container py-6 md:py-10">
+      <main className="container inspections py-6 md:py-10">
         <div>
-          <p className="text-sm uppercase tracking-widest text-emerald-600">OAKER Experience</p>
+          <p className="text-sm uppercase tracking-widest text-emerald-600">{company.oaker}</p>
           <h1 className="mt-1 text-3xl font-semibold text-slate-900">Reports</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-500">View original uploaded reports and download generated PDF reports for every completed OAKER Experience check.</p>
+          <p className="mt-1 max-w-3xl text-sm text-slate-500">View original uploaded reports and download generated PDF reports for every completed check.</p>
         </div>
 
         {error ? <p className="mt-6 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p> : null}
@@ -350,7 +352,7 @@ export default function OakerReportsPage() {
         </div>
 
         <div className="mt-6">
-          <Card title="Report Library" description="Filter, view, and download past OAKER Experience checks." className="space-y-4">
+          <Card title="Report Library" description="Filter, view, and download past checks." className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="block text-sm font-medium text-slate-700">
                 Store status
@@ -386,14 +388,14 @@ export default function OakerReportsPage() {
                 Check type
                 <select value={modeFilter} onChange={(event) => setModeFilter(event.target.value as typeof modeFilter)} className="mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal">
                   <option value="all">All checks</option>
-                  <option value="experience">Full OAKER Experience</option>
-                  <option value="express">OAKER Express</option>
+                  <option value="experience">Full check</option>
+                  <option value="express">Express</option>
                 </select>
               </label>
             </div>
 
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="inspection-list">
                 <TableHeader>
                   <tr>
                     <th className="px-4 py-3 text-left">Store</th>
@@ -407,14 +409,14 @@ export default function OakerReportsPage() {
                 <tbody>
                   {filteredReports.map((inspection) => (
                     <TableRow key={inspection.id}>
-                      <TableCell className="font-semibold text-slate-900">{inspection.storeName}</TableCell>
-                      <TableCell>{formatDate(inspection.submittedAt)}</TableCell>
-                      <TableCell className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
-                      <TableCell>{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
-                      <TableCell>
+                      <TableCell data-label="Store" className="font-semibold text-slate-900">{inspection.storeName}</TableCell>
+                      <TableCell data-label="Date">{formatDate(inspection.submittedAt)}</TableCell>
+                      <TableCell data-label="Score" className="font-semibold text-slate-900">{inspection.percentage.toFixed(1)}%</TableCell>
+                      <TableCell data-label="Mode">{inspection.mode === 'experience' ? 'Full' : 'Express'}</TableCell>
+                      <TableCell data-label="Inspector">
                         <span className="inline-flex items-center gap-1.5">{inspection.inspectorName}{inspection.isOfficial ? <span title="Official check" className="text-amber-500">★</span> : null}</span>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label="Actions">
                         <div className="flex flex-wrap gap-2">
                           <button type="button" onClick={() => openReport(inspection.id)} className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                             View
@@ -459,7 +461,7 @@ export default function OakerReportsPage() {
       <Dialog
         open={!!selectedReport || loadingReport}
         title={selectedReport ? `${selectedReport.storeName} Report` : 'Loading report'}
-        description={selectedReport ? `${selectedReport.mode === 'experience' ? 'Full OAKER Experience' : 'OAKER Express'} · ${formatDate(selectedReport.submittedAt)}` : ''}
+        description={selectedReport ? `${selectedReport.mode === 'experience' ? 'Full check' : 'Express'} · ${formatDate(selectedReport.submittedAt)}` : ''}
         onClose={() => {
           if (savingEdit) return;
           setSelectedReport(null);
@@ -664,7 +666,7 @@ export default function OakerReportsPage() {
                 value={recipientInput}
                 onChange={(event) => setRecipientInput(event.target.value)}
                 rows={4}
-                placeholder="name@oakberry.ie, another@example.com"
+                placeholder="name@example.com, another@example.com"
                 className="mt-1.5 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-normal text-slate-900 outline-none focus:border-emerald-300 focus:bg-white"
                 disabled={emailingReportId === emailReportTarget.id}
               />
@@ -706,7 +708,7 @@ export default function OakerReportsPage() {
         {deleteReportTarget ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
-              This will permanently remove the OAKER check and its responses from the system.
+              This will permanently remove the check and its responses from the system.
             </p>
             <div className="flex justify-end gap-2">
               <button
