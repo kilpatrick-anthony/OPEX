@@ -36,6 +36,7 @@ export async function createPayrollReportPdf(
   requests: RequestRecord[],
   start: Date,
   end: Date,
+  label = 'Expenses',
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true });
@@ -45,7 +46,7 @@ export async function createPayrollReportPdf(
     doc.on('error', reject);
 
     const dateRange = `${formatReportDate(start)} - ${formatReportDate(new Date(end.getTime() - 1))}`;
-    doc.fontSize(20).fillColor('#0f172a').text('OPEX Report', { align: 'left' });
+    doc.fontSize(20).fillColor('#0f172a').text(label+' Report', { align: 'left' });
     doc.moveDown(0.2);
     doc.fontSize(12).fillColor('#64748b').text(`Approved expenses: ${dateRange}`);
     doc.moveDown();

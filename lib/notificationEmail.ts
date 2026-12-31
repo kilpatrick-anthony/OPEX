@@ -1,3 +1,5 @@
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+import { htmlText, reportColour } from '@/lib/mailBrand';
 type DecisionAction = 'approved' | 'rejected' | 'queried';
 
 function getActionLabel(action: DecisionAction) {
@@ -25,29 +27,30 @@ export async function sendRequestDecisionEmail(data: {
   }
 
   const actionLabel = getActionLabel(data.action);
-  const requestUrl = `${appUrl.replace(/\/$/, '')}/requests`;
-  const subject = `OPEX Request #${data.requestId} ${actionLabel}`;
+  const company=await mailCompany();
+  const requestUrl = portalAddress()+'/requests';
+  const subject = `${company.opex} Request #${data.requestId} ${actionLabel}`;
   const amount = new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: 'EUR',
     minimumFractionDigits: 2,
   }).format(data.amount);
 
-  const note = data.comment?.trim() ? `<p><strong>Director note:</strong> ${data.comment.trim()}</p>` : '';
+  const note = data.comment?.trim() ? `<p><strong>Director note:</strong> ${htmlText(data.comment.trim())}</p>` : '';
 
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5;">
-      <p>Hi ${data.toName},</p>
+      <p>Hi ${htmlText(data.toName)},</p>
       <p>Your request has been <strong>${actionLabel.toLowerCase()}</strong>.</p>
       <ul>
         <li><strong>Request ID:</strong> #${data.requestId}</li>
-        <li><strong>Store / Team:</strong> ${data.storeName}</li>
-        <li><strong>Category:</strong> ${data.category}</li>
+        <li><strong>Store / Team:</strong> ${htmlText(data.storeName)}</li>
+        <li><strong>Category:</strong> ${htmlText(data.category)}</li>
         <li><strong>Amount:</strong> ${amount}</li>
       </ul>
       ${note}
-      <p><a href="${requestUrl}" style="display: inline-block; background: #6d2f8e; color: #fff; padding: 10px 14px; border-radius: 8px; text-decoration: none;">Open Requests</a></p>
-      <p style="color: #64748b; font-size: 13px;">OAKBERRY OPEX Portal</p>
+      <p><a href="${requestUrl}" style="display: inline-block; background: ${reportColour(company.colour).css}; color: #fff; padding: 10px 14px; border-radius: 8px; text-decoration: none;">Open Requests</a></p>
+      <p style="color: #64748b; font-size: 13px;">${htmlText(company.name)} ${htmlText(company.opex)} Portal</p>
     </div>
   `;
 
@@ -133,21 +136,22 @@ export async function sendReceiptToAccountant(data: {
     day: 'numeric', month: 'long', year: 'numeric',
   });
 
-  const subject = `OPEX Receipt – Request #${data.requestId} | ${data.storeName} | ${amount}`;
+  const company=await mailCompany();
+  const subject = `${company.opex} Receipt – Request #${data.requestId} | ${data.storeName} | ${amount}`;
 
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6;">
       <p>Hi,</p>
-      <p>An OPEX expense has been approved. The receipt${attachments.length === 1 ? ' is' : 's are'} attached to this email.</p>
+      <p>An expense has been approved. The receipt${attachments.length === 1 ? ' is' : 's are'} attached to this email.</p>
       <table style="border-collapse: collapse; width: 100%; max-width: 480px;">
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Request ID</td><td style="padding: 6px 0; font-weight: 600;">#${data.requestId}</td></tr>
-        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Store</td><td style="padding: 6px 0; font-weight: 600;">${data.storeName}</td></tr>
-        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Category</td><td style="padding: 6px 0; font-weight: 600;">${data.category}</td></tr>
+        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Store</td><td style="padding: 6px 0; font-weight: 600;">${htmlText(data.storeName)}</td></tr>
+        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Category</td><td style="padding: 6px 0; font-weight: 600;">${htmlText(data.category)}</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Amount</td><td style="padding: 6px 0; font-weight: 600;">${amount}</td></tr>
-        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Submitted by</td><td style="padding: 6px 0; font-weight: 600;">${data.requesterName}</td></tr>
+        <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Submitted by</td><td style="padding: 6px 0; font-weight: 600;">${htmlText(data.requesterName)}</td></tr>
         <tr><td style="padding: 6px 12px 6px 0; color: #64748b; font-size: 13px;">Approved on</td><td style="padding: 6px 0; font-weight: 600;">${approvedDate}</td></tr>
       </table>
-      <p style="color: #64748b; font-size: 13px; margin-top: 24px;">OAKBERRY OPEX Portal</p>
+      <p style="color: #64748b; font-size: 13px; margin-top: 24px;">${htmlText(company.name)} ${htmlText(company.opex)} Portal</p>
     </div>
   `;
 

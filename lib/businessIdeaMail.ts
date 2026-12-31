@@ -1,3 +1,5 @@
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+import { sender } from '@/lib/mailBrand';
 import 'server-only';
 
 import { getTransport } from '@/lib/oakerTransport';
@@ -8,6 +10,8 @@ type Delivery = { recipient_id: number; lease: string; items: string[] };
 export async function sendBusinessIdeaMail(ideaId: string | null = null) {
   if (!ideaNotificationsEnabled()) return { sent: 0, failed: 0 };
 
+  const company=await mailCompany();
+  const origin=portalAddress();
   const sql = await staffInputDatabase();
   const due = await sql`
     WITH due AS (
@@ -26,7 +30,7 @@ export async function sendBusinessIdeaMail(ideaId: string | null = null) {
   ` as Delivery[];
   if (!due.length) return { sent: 0, failed: 0 };
 
-  const url = new URL('/staff/ideas/inbox', process.env.NEXTAUTH_URL || 'https://internal.oakberry.ie').href;
+  const url = new URL('/staff/ideas/inbox', origin).href;
   const transport = getTransport({ connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000 });
   let sent = 0;
   let failed = 0;
@@ -38,9 +42,9 @@ export async function sendBusinessIdeaMail(ideaId: string | null = null) {
         if (!recipient) continue;
         const count = delivery.items.length;
         const info = await transport.sendMail({
-          from: process.env.SMTP_FROM ?? `OAKBERRY Berry Good Ideas <${process.env.SMTP_USER}>`,
+          from: sender(company.name+' '+company.ideas),
           to: recipient.email,
-          subject: count === 1 ? 'New Berry Good Idea' : `${count} new Berry Good Ideas`,
+          subject: `${company.ideas} · ${count} new ${count===1?'idea':'ideas'}`,
           text: `${count === 1 ? 'A new idea is ready' : `${count} ideas are ready`} for review. Sign in to read the submission in the Ideas Inbox.\n\n${url}`,
         });
         if (!info.accepted?.length) throw new Error('Mail was not accepted');
@@ -49,7 +53,7 @@ export async function sendBusinessIdeaMail(ideaId: string | null = null) {
         sent++;
       } catch {
         failed++;
-        console.error('Berry Good Ideas notification failed.');
+        console.error('Staff idea notification failed.');
       }
     }
   }

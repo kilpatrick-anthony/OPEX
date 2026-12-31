@@ -1,4 +1,5 @@
-import { getCompany } from '@/lib/companyServer';
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getUserByEmail, createPasswordResetToken } from '@/lib/db';
@@ -10,7 +11,7 @@ async function sendResetEmail(toEmail: string, toName: string, resetUrl: string)
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) return;
 
-  const {company} = await getCompany();
+  const company = await mailCompany();
   const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
   const brand = escape(company.name);
   const html = `
@@ -73,9 +74,8 @@ export async function POST(request: Request) {
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
       await createPasswordResetToken(user.id, token, expiresAt);
 
-      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || '').replace(/\/$/, '');
-      const resetUrl = `${appUrl}/reset-password?token=${token}`;
       try {
+        const resetUrl = `${portalAddress()}/reset-password?token=${token}`;
         await sendResetEmail(user.email, user.name, resetUrl);
       } catch (emailErr) {
         // Log email failure but don't expose it — the token is saved and the link still works

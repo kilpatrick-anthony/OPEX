@@ -1,3 +1,5 @@
+import { mailCompany, portalAddress } from '@/lib/mailCompany';
+import { sender } from '@/lib/mailBrand';
 import { hrDatabase } from '@/lib/hrDb';
 import { dublinDate } from '@/lib/hrTypes';
 import { getTransport } from '@/lib/oakerTransport';
@@ -20,9 +22,10 @@ export async function GET(request: Request) {
 
   const today = dublinDate();
   const monday = new Date(today).getUTCDay() === 1;
+  const company=await mailCompany();
   const sql = await hrDatabase();
   const transport = getTransport();
-  const url = new URL('/hr', process.env.NEXTAUTH_URL).href;
+  const url = new URL('/hr', portalAddress()).href;
   const queue = await sql`
     WITH deadlines AS (
       SELECT p.store_id, r.kind, r.due_date - ${today}::date AS days
@@ -62,10 +65,10 @@ export async function GET(request: Request) {
     for (let item = queue.shift(); item; item = queue.shift()) {
       try {
         const response = await transport.sendMail({
-          from: process.env.SMTP_FROM ?? `OAKBERRY HR <${process.env.SMTP_USER}>`,
+          from: sender(company.name+' '+company.hr),
           to: item.email,
-          subject: monday ? 'OAKBERRY HR weekly checklist' : 'OAKBERRY HR deadline reminder',
-          text: `You have ${item.items} HR ${item.items === 1 ? 'item' : 'items'} to review. Sign in to view the deadlines and take action.\n\n${url}`,
+          subject: `${company.name} ${company.hr} ${monday?'weekly checklist':'deadline reminder'}`,
+          text: `You have ${item.items} ${company.hr} ${item.items === 1 ? 'item' : 'items'} to review. Sign in to view the deadlines and take action.\n\n${url}`,
         });
         if (!response.accepted?.length) throw new Error('Mail was not accepted');
         await sql`UPDATE hr_digest_deliveries SET sent_at = now()

@@ -17,6 +17,7 @@ global.sql = sql;
 global.uid = 1;
 global.messages = [];
 process.env.DATABASE_URL = 'mock';
+process.env.SMTP_USER = 'test@example.org';
 (async () => {
   const bundle = await es.build({
     stdin: {
@@ -35,12 +36,12 @@ process.env.DATABASE_URL = 'mock';
           b.onResolve(
             {
               filter:
-                /^(next-auth\/next|@\/lib\/authOptions|@neondatabase\/serverless|@\/lib\/oakerTransport)$/,
+                /^(next-auth\/next|@\/lib\/authOptions|@neondatabase\/serverless|@\/lib\/mailCompany|@\/lib\/oakerTransport)$/,
             },
             (args) => ({ path: args.path, namespace: 'mock' }),
           );
           b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({
-            contents: `export const authOptions={};export const getServerSession=async()=>({user:{id:global.uid}});export const neon=()=>global.sql;export const getTransport=()=>({sendMail:async msg=>{if(global.fail===msg.to.address)throw Error('fake');global.messages.push(msg);return {accepted:[msg.to.address]}}})`,
+            contents: `export const mailCompany=async()=>({name:"Example",oaker:"Standards"});export const portalAddress=()=>"https://team.example.org";export const authOptions={};export const getServerSession=async()=>({user:{id:global.uid}});export const neon=()=>global.sql;export const getTransport=()=>({sendMail:async msg=>{if(global.fail===msg.to.address)throw Error('fake');global.messages.push(msg);return {accepted:[msg.to.address]}}})`,
           }));
         },
       },
@@ -112,6 +113,8 @@ insert into users(id,name,email,password,role,storeid,isofficialoakerchecker) va
   assert.equal(original[0].history[0].by, 'Pat');
   assert.equal((await m.dispatchActions(101)).sent, 1);
   assert.equal(messages[0].to.address, 'cork@example.org');
+  assert.match(messages[0].subject, /^Standards/);
+  assert.ok(messages[0].text.includes('https://team.example.org/oaker/actions'));
   assert.match(messages[0].subject, /\(2\)/);
   assert.equal((await m.dispatchActions()).sent, 0);
   global.uid = 4;

@@ -1,3 +1,5 @@
+import { mailCompany } from '@/lib/mailCompany';
+import { sender, reportSlug } from '@/lib/mailBrand';
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { queryApprovedRequestsBetween } from '@/lib/db';
@@ -18,7 +20,8 @@ export async function GET(request: Request) {
   try {
     const { start, end } = getPreviousWeekRange();
     const requests = await queryApprovedRequestsBetween(start, end);
-    const pdf = await createPayrollReportPdf(requests, start, end);
+    const company=await mailCompany();
+    const pdf = await createPayrollReportPdf(requests, start, end, company.name+" · "+company.opex);
 
     const host = process.env.SMTP_HOST;
     const port = Number(process.env.SMTP_PORT ?? 587);
@@ -43,13 +46,13 @@ export async function GET(request: Request) {
       auth: { user, pass },
     });
     const dateRange = `${formatReportDate(start)} - ${formatReportDate(new Date(end.getTime() - 1))}`;
-    const filename = `OPEX Report - ${dateRange.replaceAll(' ', '-')}.pdf`;
+    const filename = `${reportSlug(company.opex)} Report - ${dateRange.replaceAll(' ', '-')}.pdf`;
 
     await transport.sendMail({
-      from: process.env.SMTP_FROM ?? `OAKBERRY OPEX <${user}>`,
+      from: sender(company.name+' '+company.opex),
       to: recipients,
-      subject: `OPEX Report - ${dateRange}`,
-      text: `The approved OPEX report for ${dateRange} is attached.`,
+      subject: `${company.name} · ${company.opex} Report - ${dateRange}`,
+      text: `The approved ${company.opex} report for ${dateRange} is attached.`,
       attachments: [{ filename, content: pdf, contentType: 'application/pdf' }],
     });
 
